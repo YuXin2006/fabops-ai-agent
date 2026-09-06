@@ -204,3 +204,30 @@ LLM
 FastAPI
  ↓
 PostgreSQL
+
+1. LLM API
+
+Connected the FabOps backend to an external LLM
+through an OpenAI-compatible API.
+
+Current provider:
+
+- SiliconFlow
+
+Current model:
+
+- DeepSeek-V4-Flash
+
+Architecture:
+
+```text
+Python Application
+        ↓
+OpenAI Python SDK
+        ↓
+SiliconFlow API
+        ↓
+DeepSeek-V4-Flash
+        ↓
+LLM Response
+```
