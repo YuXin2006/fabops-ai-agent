@@ -231,3 +231,31 @@ DeepSeek-V4-Flash
         ↓
 LLM Response
 ```
+
+2. context/prompt/structure output
+   
+achieve：
+- Pydantic DiagnosisResult
+- RootCause Schema
+- LLM JSON Output
+- JSON Parsing
+- Pydantic Validation
+
+current system flow：
+
+LLM
+↓
+JSON
+↓
+json.loads()
+↓
+Pydantic
+↓
+DiagnosisResult
+
+Structured Output solves the problem of LLM output format instability.
+
+Notice：
+Structured Output ≠ Factuality.
+Subsequent provision of trusted business data and knowledge sources.
+```

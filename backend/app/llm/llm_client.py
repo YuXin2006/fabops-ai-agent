@@ -1,4 +1,7 @@
 import os
+import json
+from backend.app.llm.schemas import DiagnosisResult
+
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -38,3 +41,26 @@ def ask_llm(prompt: str) -> str:
         raise RuntimeError("LLM returned empty content.")
 
     return content
+
+def ask_llm_json(prompt: str) -> DiagnosisResult:
+    response = client.chat.completions.create(
+        model="deepseek-ai/DeepSeek-V4-Flash",
+        messages=[
+            {
+                "role": "user",
+                "content": prompt,
+            }
+        ],
+        response_format={
+            "type": "json_object",
+        },
+    )
+
+    content = response.choices[0].message.content
+
+    if content is None:
+        raise RuntimeError("LLM returned empty content.")
+
+    data = json.loads(content)
+
+    return DiagnosisResult.model_validate(data)
