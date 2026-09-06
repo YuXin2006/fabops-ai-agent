@@ -1,0 +1,206 @@
+# phase 1
+goal:
+User
+ ↓
+FastAPI
+ ↓
+PostgreSQL
+
+1. Development Environment
+
+The project uses a Python virtual environment to isolate project dependencies.
+
+Main environment:
+
+Python 3.12
+.venv
+pip
+Git
+Docker Desktop
+Docker Compose
+
+Python dependencies currently include:
+
+SQLAlchemy
+psycopg
+FastAPI
+Uvicorn
+Pydantic
+
+The project also uses Git for version control.
+
+2. Database Design
+
+We designed a simplified data model for a semiconductor manufacturing environment.
+
+The main entities and their relationships are:
+Equipment
+    │
+    ├── Alarm
+    │
+    ├── SensorData
+    │
+    ├── Maintenance
+    │
+    └── Lot
+
+
+Equipment
+--------------------------------
+ID: 1
+Name: ETCH_01
+Type: ETCH
+Status: RUNNING
+Location: FAB_A    
+
+Alarm
+--------------------------------
+id: 1
+equipment_id: 1
+alarm_code: E2034
+message: Chamber Pressure Abnormal
+timestamp: 2026-10-01 10:00:00
+severity: HIGH
+
+sensor_data
+--------------------------------
+id: 1,
+equipment_id: 1,
+timestamp: "2026-09-05T07:28:32.427367",
+pressure: 100,
+temperature: 65,
+rf_power: 100,
+pump_current: 8
+
+maintenance
+--------------------------------
+"id": 0,
+"equipment_id": 0,
+"maintenance_type": "string",
+"description": "string",
+"timestamp": "2026-09-06T04:48:43.032Z"
+
+lot
+--------------------------------
+"id": 1,
+"equipment_id": 1,
+"process": "ETCH_PROCESS_A",
+"cycle_time": 42.5,
+"status": "COMPLETED",
+"timestamp": "2026-09-05T09:28:32.427367"
+
+3. PostgreSQL Database
+
+PostgreSQL is used as the primary relational database.
+
+The database runs inside Docker.
+Docker
+└── PostgreSQL 16
+    └── fabops database
+
+    Docker Compose is used to manage the PostgreSQL service.
+
+The database is exposed through:
+
+**localhost:5433**
+
+Port 5433 is used because port 5432 is already occupied
+by another PostgreSQL installation on the host machine.
+
+4. FastAPI MES Backend
+
+Current API Endpoints
+Health Check
+GET /health
+
+Used to verify that the backend service is running.
+
+Equipment
+GET /equipment
+
+Returns all equipment.
+
+GET /equipment/{equipment_id}
+
+Returns a specific piece of equipment.
+
+Alarm
+GET /alarms/{equipment_id}
+
+Returns the alarm history of an equipment.
+
+Sensor Data
+GET /sensor-data/{equipment_id}
+
+Returns sensor measurements for an equipment.
+
+Maintenance
+GET /maintenance/{equipment_id}
+
+Returns maintenance records for an equipment.
+
+Lot
+GET /lots/{equipment_id}
+
+Returns manufacturing lot information associated
+with an equipment.
+
+7. API Response Schemas
+
+Pydantic schemas are used to define API response structures.
+
+Current schemas include:
+
+EquipmentResponse
+AlarmResponse
+SensorDataResponse
+MaintenanceResponse
+LotResponse
+
+This separates:
+
+Database Model
+        ↓
+API Response Schema
+        ↓
+JSON
+
+from the database implementation.
+
+It also gives the future Agent predictable,
+structured data to consume.
+
+8. Current System Flow
+   
+                 FastAPI
+                    │
+       ┌────────────┼────────────┐
+       │            │            │
+       ▼            ▼            ▼
+ Equipment       Alarm       Sensor Data
+       │            │            │
+       └────────────┼────────────┘
+                    │
+             Maintenance / Lot
+                    │
+                    ▼
+               PostgreSQL
+GET /health
+GET /equipment
+GET /equipment/1
+GET /alarms/1
+GET /sensor-data/1
+GET /maintenance/1
+GET /lots/1       
+
+
+
+# Phase 2
+goal:
+User
+ ↓
+LLM
+ ↓
+FastAPI
+ ↓
+PostgreSQL
