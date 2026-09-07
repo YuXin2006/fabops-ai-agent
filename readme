@@ -258,4 +258,142 @@ Structured Output solves the problem of LLM output format instability.
 Notice：
 Structured Output ≠ Factuality.
 Subsequent provision of trusted business data and knowledge sources.
+
+
+3. tools calling
+finish my first fab tool-get_equipment_status
+
+this tool can get the status of a specific equipment.
+tool calling workflow:
+
+User
+↓
+LLM
+↓
+choose Tool
+↓
+Python Tool
+↓
+PostgreSQL
+↓
+Tool Result
+↓
+LLM
+↓
+Final Answer
+
+llm can decide whether to call the tool by itself ,depend on user's idea and tool's description,and then generate structured parameters.
+
+for example:
+{
+    "name": "get_equipment_status",
+    "arguments": {
+        "equipment_name": "ETCH_01"
+    }
+}
+
+specifical code:
+
+```python
+# User message
+messages = [
+        {
+            "role": "user",
+            "content": "请帮我查询 ETCH_01 当前的设备状态。",
+        }
+    ]
+# LLM response
+response = client.chat.completions.create(
+        model="deepseek-ai/DeepSeek-V4-Flash",
+        messages=messages,
+        tools=TOOLS,
+        tool_choice="auto",
+    )
+#then llm select necessary tool from tools and return the json
+{
+    "name": "get_equipment_status",
+    "arguments": {
+        "equipment_name": "ETCH_01"
+    }
+}
+#means that llm decide to call the tool get_equipment_status
+#take the message from response
+message = response.choices[0].message
+
+#if llm decide to call the tool get_equipment_status
+tool_call = message.tool_calls[0]
+
+#then get the name and parameters from tool_call
+tool_name = tool_call.function.name
+
+
+arguments = json.loads(
+    tool_call.function.arguments
+)
+
+#now it's the time to execute python tool program
+if tool_name == "get_equipment_status":
+    tool_result = get_equipment_status(
+        arguments["equipment_name"]
+    )
+#subsequently
+'''' Python
+ ↓
+SQLAlchemy
+ ↓
+PostgreSQL
+ ↓
+equipment table
+''''
+#finally get the json
+{
+    "found": True,
+    "equipment_name": "ETCH_01",
+    "equipment_type": "ETCH",
+    "status": "RUNNING",
+    "location": "FAB_A"
+}
+
+#but the fact is that llm don't know about the tool result
+#so we have to insert the call into the conversation
+messages.append(
+    {
+        "role": "assistant",
+        "content": message.content,
+        "tool_calls": [
+            {
+                "id": tool_call.id,
+                "type": "function",
+                "function": {
+                    "name": tool_call.function.name,
+                    "arguments": tool_call.function.arguments,
+                },
+            }
+        ],
+    }
+)
+#and then insert the result into the conversation
+messages.append(
+    {
+        "role": "tool",
+        "tool_call_id": tool_call.id,
+        "content": json.dumps(
+            tool_result,
+            ensure_ascii=False,
+        ),
+    }
+)
+
+#the second time to call LLM
+final_response = client.chat.completions.create(
+    model="deepseek-ai/DeepSeek-V4-Flash",
+    messages=messages,
+    tools=TOOLS,
+    tool_choice="auto",
+)
+
+#eventually, llm return the answer in the form of natural language
+final_message = final_response.choices[0].message
+
+print(final_message.content)
 ```
