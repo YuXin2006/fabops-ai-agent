@@ -397,3 +397,22 @@ final_message = final_response.choices[0].message
 
 print(final_message.content)
 ```
+
+# phase 3
+goal:
+
+Document
+ ↓
+Chunk
+ ↓
+Embedding
+ ↓
+Vector Database
+ ↓
+Similarity Search
+ ↓
+Relevant Chunks
+ ↓
+LLM
+ ↓
+Answer
