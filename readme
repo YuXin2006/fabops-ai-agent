@@ -444,3 +444,246 @@ Answer
     the test questions are:
     Passed: 4/4
     Recall@3: 100%
+
+5. workflow
+                ┌──────────────┐
+                │ Knowledge    │
+                │ SOP / Cases  │
+                └──────┬───────┘
+                       ↓
+                 Chunking
+                       ↓
+                 BGE-M3
+                       ↓
+                ┌──────────────┐
+                │   Qdrant     │
+                │ Vector DB    │
+                └──────┬───────┘
+                       ↑
+                       │
+User Query → Embedding ┘
+                       ↓
+                    Top-K
+                       ↓
+                 Retrieved Docs    
+
+# phase 4                 
+goal:
+
+User
+↓
+LLM
+↓
+Tool Selection
+↓
+Tool Dispatcher
+↓
+MES Tools
+↓
+PostgreSQL
+↓
+Tool Results
+↓
+LLM
+↓
+Final Diagnosis
+
+1. from tool calling to agent
+   in phase 2, I have implemented function/tool calling
+   However, a simple tool calling implementation is not yet a complete agent.
+   the key difference is that an Agent can:
+            understand the user's goal
+            decide which tools are needed
+            execute tools
+            observe tool results
+            continue reasoning based on the results
+            produce a final answer
+    therefore,the basic workflow of an agent is:
+LLM
+
++
+
+Tools
+
++
+
+Tool Execution
+
++
+
+Conversation State
+
++
+
+Decision Loop
+
+        
+2. MES tools
+
+Current tools include:
+-get_equipment_status
+-get_recent_alarms
+-get_sensor_data
+-get_maintenance_records
+-get_recent_lots
+```python 
+#get_equipment_status
+#arguments
+{
+    "equipment_name": "ETCH_01"
+}
+#result
+{
+    "success": true,
+    "equipment": {
+        "id": 1,
+        "name": "ETCH_01",
+        "type": "ETCH",
+        "status": "RUNNING",
+        "location": "FAB_A"
+    }
+}
+
+
+
+
+
+#get_recent_alarms
+#arguments
+{
+    "equipment_name": "ETCH_01",
+    "limit": 10
+}
+#result
+Result:
+{'success': True, 'equipment': 'ETCH_01', 'count': 6, 'alarms': [{'id': 1, 'alarm_code': 'E2034', 'message': 'Chamber Pressure Abnormal', 'timestamp': '2026-09-05T16:28:32.427367', 'severity': 'HIGH'}, {'id': 2, 'alarm_code': 'E2034', 'message': 'Chamber Pressure Abnormal', 'timestamp': '2026-09-05T14:28:32.427367', 'severity': 'HIGH'}, {'id': 3, 'alarm_code': 'E2034', 'message': 'Chamber Pressure Abnormal', 'timestamp': '2026-09-05T12:28:32.427367', 'severity': 'HIGH'}, {'id': 6, 'alarm_code': 'E1051', 'message': 'RF Power Fluctuation', 'timestamp': '2026-09-05T11:28:32.427367', 'severity': 'MEDIUM'}, {'id': 4, 'alarm_code': 'E2034', 'message': 'Chamber Pressure Abnormal', 'timestamp': '2026-09-05T10:28:32.427367', 'severity': 'HIGH'}, {'id': 5, 'alarm_code': 'E2034', 'message': 'Chamber Pressure Abnormal', 'timestamp': '2026-09-05T08:28:32.427367', 'severity': 'HIGH'}]}
+
+
+
+
+
+
+#get_sensor_data
+#arguments
+{
+    "equipment_name": "ETCH_01",
+    "limit": 10
+}
+#result
+{'success': True, 'equipment': 'ETCH_01', 'count': 10, 'sensor_data': [{'id': 10, 'timestamp': '2026-09-05T16:28:32.427367', 'pressure': 122.5, 'temperature': 67.7, 'rf_power': 89.2, 'pump_current': 12.05}, {'id': 9, 'timestamp': '2026-09-05T15:28:32.427367', 'pressure': 120.0, 'temperature': 67.4, 'rf_power': 90.4, 'pump_current': 11.6}, {'id': 8, 'timestamp': '2026-09-05T14:28:32.427367', 'pressure': 117.5, 'temperature': 67.1, 'rf_power': 91.6, 'pump_current': 11.15}, {'id': 7, 'timestamp': '2026-09-05T13:28:32.427367', 'pressure': 115.0, 'temperature': 66.8, 'rf_power': 92.8, 'pump_current': 10.7}, {'id': 6, 'timestamp': '2026-09-05T12:28:32.427367', 'pressure': 112.5, 'temperature': 66.5, 'rf_power': 94.0, 'pump_current': 10.25}, {'id': 5, 'timestamp': '2026-09-05T11:28:32.427367', 'pressure': 110.0, 'temperature': 66.2, 'rf_power': 95.2, 'pump_current': 9.8}, {'id': 4, 'timestamp': '2026-09-05T10:28:32.427367', 'pressure': 107.5, 'temperature': 65.9, 'rf_power': 96.4, 'pump_current': 9.35}, {'id': 3, 'timestamp': '2026-09-05T09:28:32.427367', 'pressure': 105.0, 'temperature': 65.6, 'rf_power': 97.6, 'pump_current': 8.9}, {'id': 2, 'timestamp': '2026-09-05T08:28:32.427367', 'pressure': 102.5, 'temperature': 65.3, 'rf_power': 98.8, 'pump_current': 8.45}, {'id': 1, 'timestamp': '2026-09-05T07:28:32.427367', 'pressure': 100.0, 'temperature': 65.0, 'rf_power': 100.0, 'pump_current': 8.0}]}
+
+
+
+
+
+#get_maintenance_records
+#arguments
+{
+    "equipment_name": "ETCH_01",
+    "limit": 10
+}
+#result
+{'success': True, 'equipment': 'ETCH_01', 'count': 1, 'maintenance_records': [{'id': 1, 'maintenance_type': 'INSPECTION', 'description': 'Vacuum pump inspection', 'timestamp': '2026-06-07T17:28:32.427367'}]}
+
+
+
+
+
+#get_recent_lots
+#arguments
+{'equipment_name': 'ETCH_01', 'limit': 5}
+#result
+{'success': True, 'equipment': 'ETCH_01', 'count': 3, 'lots': [{'id': 3, 'process': 'ETCH_PROCESS_A', 'cycle_time': 47.8, 'status': 'COMPLETED', 'timestamp': '2026-09-05T13:28:32.427367'}, {'id': 2, 'process': 'ETCH_PROCESS_A', 'cycle_time': 44.2, 'status': 'COMPLETED', 'timestamp': '2026-09-05T11:28:32.427367'}, {'id': 1, 'process': 'ETCH_PROCESS_A', 'cycle_time': 42.5, 'status': 'COMPLETED', 'timestamp': '2026-09-05T09:28:32.427367'}]}
+
+
+```
+3. TOOL schema
+The Python functions themselves are not directly passed to the LLM.
+
+Instead, they are described using an OpenAI-compatible Tool Schema.
+
+The schema tells the LLM:
+
+What tool is available
+        ↓
+What the tool does
+        ↓
+What parameters it requires
+        ↓
+What arguments should be generated
+
+**The LLM does not directly execute Python code.
+
+It only returns a structured Tool Call.**
+
+4. Tool Dispatcher
+   
+the llm only returns the name and arguments of the tool
+it doesn't execute the python function
+
+so the tool dispatcher is responsible for mapping the llm-generated tool name to the corresponding python function
+
+```python
+
+TOOL_MAP = {
+    "get_equipment_status": get_equipment_status,
+    "get_recent_alarms": get_recent_alarms,
+    "get_sensor_data": get_sensor_data,
+    "get_maintenance_records": get_maintenance_records,
+    "get_recent_lots": get_recent_lots,
+}
+
+
+def execute_tool(tool_call):
+    name = tool_call.function.name
+    arguments = json.loads(tool_call.function.arguments)
+
+    print(f"Executing Tool: {name}")
+    print("Arguments:", arguments)
+
+    function = TOOL_MAP[name]# get the python function from the map convenietly
+    result = function(**arguments)
+
+    return result
+```
+
+
+5. current agent architecture
+   
+                            User
+                          │
+                          ▼
+                    ┌───────────┐
+                    │    LLM    │
+                    └─────┬─────┘
+                          │
+                    Tool Selection
+                          │
+                          ▼
+                 ┌─────────────────┐
+                 │ Tool Dispatcher  │
+                 └────────┬────────┘
+                          │
+          ┌───────────────┼────────────────┐
+          │               │                │
+          ▼               ▼                ▼
+     Equipment         Alarm            Sensor
+        Tool            Tool              Tool
+          │               │                │
+          └───────────────┼────────────────┘
+                          │
+                 Maintenance / Lot
+                          │
+                          ▼
+                    PostgreSQL
+                          │
+                          ▼
+                    Tool Results
+                          │
+                          ▼
+                    ┌───────────┐
+                    │    LLM    │
+                    └─────┬─────┘
+                          │
+                          ▼
+                  Final Diagnosis 
