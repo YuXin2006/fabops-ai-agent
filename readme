@@ -416,3 +416,31 @@ Relevant Chunks
 LLM
  ↓
 Answer
+
+1. embedding
+
+   model:BAAI/bge-m3
+   dimension:1024
+
+2. vector database(Qdrant)   
+   
+   collection:backend/knowledge
+   include:knowledge/cases
+           knowledge/maintenance
+           knowledge/sop
+   
+   knowledge database situation:
+           29 chunks
+           29 vectors
+3. RAG Search Example
+   
+   system can retrieve：
+      Historical Case - Vacuum Pump Degradation
+      ETCH Chamber Pressure Abnormal SOP
+      Vacuum Pump Maintenance Guide
+4. RAG Evaluation
+
+    using 4 test questions to evaluate the retrieval effect.
+    the test questions are:
+    Passed: 4/4
+    Recall@3: 100%
