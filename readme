@@ -687,3 +687,76 @@ def execute_tool(tool_call):
                           │
                           ▼
                   Final Diagnosis 
+
+
+6. multiple tool calling
+
+agent supports multiple different tool calling in the task
+
+for example,when asked the malfunction about E2034 of ETCH_01,agent can decide to call tool simultaneously and then executing these function, meanwhile returning every result to llm.
+
+7. Agent Loop
+   the core of loop is that wheather the llm returns the tool call or not ,if no call returning, the loop will terminate.
+   ```python
+   for step in range(MAX_STEPS):
+    #max_steps is the maximum number of steps the agent can take before it terminates,which is defined by humans to avoid infinite loop.
+
+    if not assistant_message.tool_calls:
+    ....
+    break
+    ```
+8. Agent state
+   this step involves the concept of agent state,in order to save then context during the execution of agent task .
+
+   and I introduced the FabOpsState class as the state management.
+
+   FabOpsState
+├── equipment_name
+├── alarm_code
+├── equipment_status
+├── recent_alarms
+├── sensor_data
+├── maintenance_records
+├── recent_lots
+├── retrieved_knowledge
+└── diagnosis
+   
+   the search result will be saved in state.
+
+get_equipment_status
+        ↓
+state.equipment_status
+
+get_recent_alarms
+        ↓
+state.recent_alarms
+
+get_sensor_data
+        ↓
+state.sensor_data
+
+get_maintenance_records
+        ↓
+state.maintenance_records
+
+get_recent_lots
+        ↓
+state.recent_lots
+
+  and the final diagnosis result will also be saved.
+
+LLM Final Answer
+        ↓
+state.diagnosis
+
+
+
+
+
+
+
+
+
+
+
+
