@@ -4,7 +4,7 @@ from typing import Any, TypedDict
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from langgraph.graph import StateGraph, END
+from langgraph.graph import END, StateGraph
 
 from backend.app.agent.state import FabOpsState
 from backend.app.llm.agent_tools import TOOLS
@@ -17,15 +17,12 @@ from backend.app.llm.tools import (
 )
 
 
-# ============================================================
-# 1. Environment
-# ============================================================
-
 load_dotenv()
 
-api_key = os.getenv("DEEPSEEK_API_KEY")
 
-if not api_key:
+API_KEY = os.getenv("DEEPSEEK_API_KEY")
+
+if not API_KEY:
     raise RuntimeError(
         "DEEPSEEK_API_KEY is not configured."
     )
@@ -35,14 +32,29 @@ MODEL = "deepseek-ai/DeepSeek-V4-Flash"
 
 
 client = OpenAI(
-    api_key=api_key,
+    api_key=API_KEY,
     base_url="https://api.siliconflow.cn/v1",
 )
 
 
-# ============================================================
-# 2. Tool Map
-# ============================================================
+class AgentGraphState(TypedDict):
+    """
+    LangGraph execution state.
+
+    messages:
+        保存 LLM / Tool Calling 消息。
+
+    fabops_state:
+        保存 FabOps 业务状态。
+
+    assistant_message:
+        保存最近一次 LLM 返回的消息。
+    """
+
+    messages: list[dict[str, Any]]
+    fabops_state: FabOpsState
+    assistant_message: Any
+
 
 TOOL_MAP = {
     "get_equipment_status": get_equipment_status,
@@ -53,39 +65,12 @@ TOOL_MAP = {
 }
 
 
-# ============================================================
-# 3. LangGraph State
-# ============================================================
-
-class AgentGraphState(TypedDict):
-    """
-    LangGraph 在一次 Agent 执行过程中使用的 State。
-
-    messages:
-        保存 LLM 与 Tool 之间的消息历史。
-
-    fabops_state:
-        保存 FabOps Agent 的业务状态，
-        例如设备、Alarm、Sensor、Maintenance、Lot 等数据。
-    """
-
-    messages: list[dict[str, Any]]
-    fabops_state: FabOpsState
-    assistant_message: Any
-
-
-# ============================================================
-# 4. Tool Execution
-# ============================================================
-
 def execute_tool(tool_call) -> dict[str, Any]:
     """
-    根据 LLM 返回的 Tool Call，
-    找到对应 Python Tool 并执行。
+    根据 LLM 返回的 tool_call 执行对应 Tool。
     """
 
     tool_name = tool_call.function.name
-
     arguments = json.loads(
         tool_call.function.arguments
     )
@@ -97,7 +82,8 @@ def execute_tool(tool_call) -> dict[str, Any]:
 
     if tool_function is None:
         return {
-            "error": f"Unknown tool: {tool_name}"
+            "success": False,
+            "error": f"Unknown tool: {tool_name}",
         }
 
     result = tool_function(**arguments)
@@ -107,18 +93,16 @@ def execute_tool(tool_call) -> dict[str, Any]:
     return result
 
 
-# ============================================================
-# 5. Update FabOps State
-# ============================================================
-
 def update_fabops_state(
     state: FabOpsState,
     tool_name: str,
     result: dict[str, Any],
 ) -> None:
+    """
+    将 Tool 查询结果保存到 FabOpsState。
+    """
 
     if tool_name == "get_equipment_status":
-
         equipment = result.get("equipment")
 
         if equipment:
@@ -126,56 +110,48 @@ def update_fabops_state(
             state.equipment_name = equipment.get("name")
 
     elif tool_name == "get_recent_alarms":
-
         state.recent_alarms = result.get(
             "alarms",
             [],
         )
 
     elif tool_name == "get_sensor_data":
-
         state.sensor_data = result.get(
             "sensor_data",
             [],
         )
 
     elif tool_name == "get_maintenance_records":
-
         state.maintenance_records = result.get(
             "maintenance_records",
             [],
         )
 
     elif tool_name == "get_recent_lots":
-
         state.recent_lots = result.get(
             "lots",
             [],
         )
 
 
-# ============================================================
-# 6. LLM Node
-# ============================================================
-
-def llm_node(state: AgentGraphState):
+def llm_node(
+    state: AgentGraphState,
+) -> dict[str, Any]:
     """
-    LLM Node：
+    LLM Node
 
-    负责：
+    职责：
     1. 读取当前 messages
-    2. 调用 LLM
-    3. 判断是否需要 Tool
-    4. 返回新的 assistant message
+    2. 决定是否需要调用 Tool
+    3. 如果需要，则生成 Tool Calls
+    4. 如果不需要，则交给 Diagnosis Node
     """
 
     print("\n========== LLM Node ==========")
 
-    messages = state["messages"]
-
     response = client.chat.completions.create(
         model=MODEL,
-        messages=messages,
+        messages=state["messages"],
         tools=TOOLS,
         tool_choice="auto",
     )
@@ -183,70 +159,68 @@ def llm_node(state: AgentGraphState):
     assistant_message = response.choices[0].message
 
     if assistant_message.tool_calls:
-
-        print(
-            "[LLM Decision] Tool Call"
-        )
+        print("[LLM Decision] Tool Call")
 
         for tool_call in assistant_message.tool_calls:
             print(
                 f"  -> {tool_call.function.name}"
             )
-
     else:
+        print("[LLM Decision] Ready for Diagnosis")
 
-        print(
-            "[LLM Decision] Final Answer"
-        )
+    assistant_message_dict = {
+        "role": "assistant",
+        "content": assistant_message.content,
+        "tool_calls": [],
+    }
 
-    messages.append(
-        {
-            "role": "assistant",
-            "content": assistant_message.content,
-            "tool_calls": [
-                {
-                    "id": tool_call.id,
-                    "type": "function",
-                    "function": {
-                        "name": tool_call.function.name,
-                        "arguments": tool_call.function.arguments,
-                    },
-                }
-                for tool_call in (
-                    assistant_message.tool_calls or []
-                )
-            ],
-        }
+    if assistant_message.tool_calls:
+        assistant_message_dict["tool_calls"] = [
+            {
+                "id": tool_call.id,
+                "type": "function",
+                "function": {
+                    "name": tool_call.function.name,
+                    "arguments": tool_call.function.arguments,
+                },
+            }
+            for tool_call in assistant_message.tool_calls
+        ]
+
+    new_messages = list(
+        state["messages"]
+    )
+
+    new_messages.append(
+        assistant_message_dict
     )
 
     return {
-        "messages": messages,
+        "messages": new_messages,
         "assistant_message": assistant_message,
     }
 
 
-# ============================================================
-# 7. Tool Node
-# ============================================================
-
-def tool_node(state: AgentGraphState):
+def tool_node(
+    state: AgentGraphState,
+) -> dict[str, Any]:
     """
-    Tool Node：
+    Tool Node
 
-    负责执行 LLM 请求的 Tools。
+    执行 LLM 返回的所有 Tool Calls，
+    并把查询结果写入：
+    1. messages
+    2. FabOpsState
     """
 
     print("\n========== Tool Node ==========")
 
-    messages = state["messages"]
+    assistant_message = state["assistant_message"]
+    fabops_state = state["fabops_state"]
 
-    assistant_message = state[
-        "assistant_message"
-    ]
-
-    fabops_state = state[
-        "fabops_state"
-    ]
+    new_messages = list(
+        state["messages"]
+    )
 
     for tool_call in assistant_message.tool_calls:
 
@@ -258,7 +232,7 @@ def tool_node(state: AgentGraphState):
             result,
         )
 
-        messages.append(
+        new_messages.append(
             {
                 "role": "tool",
                 "tool_call_id": tool_call.id,
@@ -270,26 +244,125 @@ def tool_node(state: AgentGraphState):
         )
 
     return {
-        "messages": messages,
+        "messages": new_messages,
         "fabops_state": fabops_state,
     }
 
 
-# ============================================================
-# 8. Conditional Routing
-# ============================================================
+def diagnosis_node(
+    state: AgentGraphState,
+) -> dict[str, Any]:
+    """
+    Diagnosis Node
+
+    根据已经收集到的 FabOps 数据，
+    生成最终故障诊断。
+    """
+
+    print("\n========== Diagnosis Node ==========")
+
+    fabops_state = state["fabops_state"]
+
+    diagnosis_prompt = f"""
+You are a semiconductor manufacturing equipment
+failure diagnosis assistant.
+
+Use the following FabOps data to diagnose the equipment problem.
+
+Equipment:
+{json.dumps(
+    fabops_state.equipment_status,
+    ensure_ascii=False,
+    indent=2,
+)}
+
+Recent Alarms:
+{json.dumps(
+    fabops_state.recent_alarms,
+    ensure_ascii=False,
+    indent=2,
+)}
+
+Sensor Data:
+{json.dumps(
+    fabops_state.sensor_data,
+    ensure_ascii=False,
+    indent=2,
+)}
+
+Maintenance Records:
+{json.dumps(
+    fabops_state.maintenance_records,
+    ensure_ascii=False,
+    indent=2,
+)}
+
+Recent Lots:
+{json.dumps(
+    fabops_state.recent_lots,
+    ensure_ascii=False,
+    indent=2,
+)}
+
+Please provide:
+1. Most likely root cause
+2. Supporting evidence
+3. Recommended actions
+4. Uncertainty or missing evidence
+
+Do not invent data that does not exist.
+Clearly distinguish observed facts from diagnosis.
+"""
+
+    response = client.chat.completions.create(
+        model=MODEL,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a FabOps equipment "
+                    "diagnosis assistant."
+                ),
+            },
+            {
+                "role": "user",
+                "content": diagnosis_prompt,
+            },
+        ],
+    )
+
+    diagnosis_content = (
+        response.choices[0].message.content
+    )
+
+    if diagnosis_content is None:
+        raise RuntimeError(
+            "Diagnosis Node returned empty content."
+        )
+
+    fabops_state.diagnosis = {
+        "content": diagnosis_content,
+    }
+
+    print("\n========== Diagnosis Result ==========")
+    print(diagnosis_content)
+
+    return {
+        "fabops_state": fabops_state,
+    }
+
 
 def route_after_llm(
     state: AgentGraphState,
-):
+) -> str:
     """
-    决定 LLM 下一步去哪。
+    Conditional Routing
 
-    有 Tool Call：
-        → tools
+    如果 LLM 返回 Tool Call：
+        → Tool Node
 
-    没有 Tool Call：
-        → END
+    如果 LLM 不再需要 Tool：
+        → Diagnosis Node
     """
 
     assistant_message = state[
@@ -297,157 +370,160 @@ def route_after_llm(
     ]
 
     if assistant_message.tool_calls:
-
         return "tools"
 
-    return END
+    return "diagnosis"
 
-
-# ============================================================
-# 9. Build Graph
-# ============================================================
 
 def build_graph():
+    """
+    构建 LangGraph Workflow。
 
-    graph = StateGraph(
+    Workflow:
+
+        LLM
+         ↓
+       Tools
+         ↓
+        LLM
+       /   \
+    Tools  Diagnosis
+             ↓
+            END
+    """
+
+    graph_builder = StateGraph(
         AgentGraphState
     )
 
-    # Add Nodes
-    graph.add_node(
+    graph_builder.add_node(
         "llm",
         llm_node,
     )
 
-    graph.add_node(
+    graph_builder.add_node(
         "tools",
         tool_node,
     )
 
-    # Entry Point
-    graph.set_entry_point(
+    graph_builder.add_node(
+        "diagnosis",
+        diagnosis_node,
+    )
+
+    graph_builder.set_entry_point(
         "llm"
     )
 
-    # Conditional Routing
-    graph.add_conditional_edges(
+    graph_builder.add_conditional_edges(
         "llm",
         route_after_llm,
+        {
+            "tools": "tools",
+            "diagnosis": "diagnosis",
+        },
     )
 
-    # Tool → LLM
-    graph.add_edge(
+    graph_builder.add_edge(
         "tools",
         "llm",
     )
 
-    return graph.compile()
+    graph_builder.add_edge(
+        "diagnosis",
+        END,
+    )
 
+    return graph_builder.compile()
 
-# ============================================================
-# 10. Main
-# ============================================================
 
 def main():
+    print(
+        "\n========== "
+        "LangGraph Agent Start "
+        "=========="
+    )
 
     fabops_state = FabOpsState()
 
-    initial_messages = [
-        {
-            "role": "system",
-            "content": """
+    initial_state: AgentGraphState = {
+        "messages": [
+            {
+                "role": "system",
+                "content": """
 You are FabOps AI Agent.
 
 You help semiconductor manufacturing engineers
 diagnose equipment problems.
 
-Use available MES tools when you need real equipment,
-alarm, sensor, maintenance, or lot information.
+Use available MES tools when you need real
+equipment, alarm, sensor, maintenance,
+or lot information.
 
 Do not call tools unnecessarily.
 
 After collecting enough information,
-stop calling tools and provide a diagnosis.
+stop calling tools and allow the
+Diagnosis Node to analyze the data.
 """,
-        },
-        {
-            "role": "user",
-            "content": (
-                "为什么 ETCH_01 最近一直出现 E2034？"
-                "帮我分析一下。"
-            ),
-        },
-    ]
+            },
+            {
+                "role": "user",
+                "content": (
+                    "为什么 ETCH_01 最近一直出现 "
+                    "E2034？帮我分析一下。"
+                ),
+            },
+        ],
+        "fabops_state": fabops_state,
+        "assistant_message": None,
+    }
 
     graph = build_graph()
 
-    initial_state = {
-        "messages": initial_messages,
-        "fabops_state": fabops_state,
-    }
-
-    print(
-        "\n========== LangGraph Agent Start =========="
-    )
-
-    final_state = graph.invoke(
+    result = graph.invoke(
         initial_state
     )
 
-    print(
-        "\n========== Final Answer =========="
-    )
-
-    final_messages = final_state[
-        "messages"
-    ]
-
-    for message in reversed(final_messages):
-
-        if (
-            message.get("role")
-            == "assistant"
-            and not message.get("tool_calls")
-        ):
-            print(message.get("content"))
-            break
+    final_state = result["fabops_state"]
 
     print(
-        "\n========== FabOps State =========="
+        "\n========== Final FabOps State =========="
     )
-
-    final_fabops_state = final_state[
-        "fabops_state"
-    ]
 
     print(
         f"Equipment: "
-        f"{final_fabops_state.equipment_name}"
+        f"{final_state.equipment_name}"
     )
 
     print(
         f"Equipment Status: "
-        f"{final_fabops_state.equipment_status}"
+        f"{final_state.equipment_status}"
     )
 
     print(
         f"Recent Alarms: "
-        f"{len(final_fabops_state.recent_alarms)}"
+        f"{len(final_state.recent_alarms)}"
     )
 
     print(
         f"Sensor Data: "
-        f"{len(final_fabops_state.sensor_data)}"
+        f"{len(final_state.sensor_data)}"
     )
 
     print(
         f"Maintenance Records: "
-        f"{len(final_fabops_state.maintenance_records)}"
+        f"{len(final_state.maintenance_records)}"
     )
 
     print(
         f"Recent Lots: "
-        f"{len(final_fabops_state.recent_lots)}"
+        f"{len(final_state.recent_lots)}"
+    )
+
+    print(
+        f"Diagnosis: "
+        f"{final_state.diagnosis}"
     )
 
 
