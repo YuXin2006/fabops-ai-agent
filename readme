@@ -641,7 +641,7 @@ def execute_tool(tool_call):
     print(f"Executing Tool: {name}")
     print("Arguments:", arguments)
 
-    function = TOOL_MAP[name]# get the python function from the map convenietly
+    function = TOOL_MAP[name]# get the python function from the map 
     result = function(**arguments)
 
     return result
@@ -748,6 +748,51 @@ state.recent_lots
 LLM Final Answer
         ↓
 state.diagnosis
+
+9. Langgraph workflow
+
+After implementing the agent loop manually, i introduced langgraph to represent the agent workflow with graph structure
+
+the main concept about langgraph:
+   **graph**--the overall Agent workflow
+   **node** --a concrete unit of work(tool or function)
+   **edge** --the connection between two nodes
+   **state** -- stores the context shared during the execution
+
+The previous workflow was roughly:
+
+LLM
+ ↓
+check tool_calls
+ ↓
+Tool
+ ↓
+update state
+ ↓
+LLM
+ ↓
+...
+
+The corresponding LangGraph structure is:
+
+          ┌──────────────┐
+          │   LLM Node   │
+          └──────┬───────┘
+                 │
+          Tool call exists?
+             /          \
+           Yes           No
+            ↓             ↓
+     ┌──────────────┐    END
+     │  Tool Node   │
+     └──────┬───────┘
+            │
+            ↓
+       update State
+            │
+            └──────────→ LLM Node
+
+This makes the Agent workflow more explicit and easier to extend.   
 
 
 

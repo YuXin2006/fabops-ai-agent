@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: fabops
       POSTGRES_PASSWORD: fabops_dev_password
     ports:
-      - "5433:5432"
+      - "15432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
