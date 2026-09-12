@@ -4,9 +4,11 @@ from typing import Any, TypedDict
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from langgraph.graph import END, StateGraph
 
-from backend.app.agent.state import FabOpsState
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, StateGraph
+from langgraph.types import Command, interrupt
+
 from backend.app.llm.agent_tools import TOOLS
 from backend.app.llm.tools import (
     get_equipment_status,
@@ -37,24 +39,38 @@ client = OpenAI(
 )
 
 
+class FabOpsGraphState(TypedDict):
+    """
+    Serializable FabOps business state.
+
+    Only basic Python data types are stored here
+    so that LangGraph Checkpoint can serialize them.
+    """
+
+    equipment_name: str | None
+    alarm_code: str | None
+
+    equipment_status: dict[str, Any] | None
+    recent_alarms: list[dict[str, Any]]
+    sensor_data: list[dict[str, Any]]
+    maintenance_records: list[dict[str, Any]]
+    recent_lots: list[dict[str, Any]]
+
+    retrieved_knowledge: list[dict[str, Any]]
+    diagnosis: dict[str, Any] | None
+
+
 class AgentGraphState(TypedDict):
     """
     LangGraph execution state.
 
-    messages:
-        保存 LLM / Tool Calling 消息。
-
-    fabops_state:
-        保存 FabOps 业务状态。
-
-    assistant_message:
-        保存最近一次 LLM 返回的消息。
+    All fields use serializable Python data types.
     """
 
     messages: list[dict[str, Any]]
-    fabops_state: FabOpsState
-    assistant_message: Any
-    human_approved:bool | None
+    fabops_state: FabOpsGraphState
+    assistant_message: dict[str, Any] | None
+    human_approved: bool | None
 
 
 TOOL_MAP = {
@@ -66,14 +82,33 @@ TOOL_MAP = {
 }
 
 
+def create_initial_fabops_state() -> FabOpsGraphState:
+    """
+    创建初始 FabOps Graph State。
+    """
+
+    return {
+        "equipment_name": None,
+        "alarm_code": None,
+        "equipment_status": None,
+        "recent_alarms": [],
+        "sensor_data": [],
+        "maintenance_records": [],
+        "recent_lots": [],
+        "retrieved_knowledge": [],
+        "diagnosis": None,
+    }
+
+
 def execute_tool(tool_call) -> dict[str, Any]:
     """
     根据 LLM 返回的 tool_call 执行对应 Tool。
     """
 
-    tool_name = tool_call.function.name
+    tool_name = tool_call["function"]["name"]
+
     arguments = json.loads(
-        tool_call.function.arguments
+        tool_call["function"]["arguments"]
     )
 
     print(f"\n[Tool] {tool_name}")
@@ -95,41 +130,41 @@ def execute_tool(tool_call) -> dict[str, Any]:
 
 
 def update_fabops_state(
-    state: FabOpsState,
+    state: FabOpsGraphState,
     tool_name: str,
     result: dict[str, Any],
 ) -> None:
     """
-    将 Tool 查询结果保存到 FabOpsState。
+    将 Tool 查询结果保存到可序列化的 FabOpsGraphState。
     """
 
     if tool_name == "get_equipment_status":
         equipment = result.get("equipment")
 
         if equipment:
-            state.equipment_status = equipment
-            state.equipment_name = equipment.get("name")
+            state["equipment_status"] = equipment
+            state["equipment_name"] = equipment.get("name")
 
     elif tool_name == "get_recent_alarms":
-        state.recent_alarms = result.get(
+        state["recent_alarms"] = result.get(
             "alarms",
             [],
         )
 
     elif tool_name == "get_sensor_data":
-        state.sensor_data = result.get(
+        state["sensor_data"] = result.get(
             "sensor_data",
             [],
         )
 
     elif tool_name == "get_maintenance_records":
-        state.maintenance_records = result.get(
+        state["maintenance_records"] = result.get(
             "maintenance_records",
             [],
         )
 
     elif tool_name == "get_recent_lots":
-        state.recent_lots = result.get(
+        state["recent_lots"] = result.get(
             "lots",
             [],
         )
@@ -142,10 +177,10 @@ def llm_node(
     LLM Node
 
     职责：
-    1. 读取当前 messages
-    2. 决定是否需要调用 Tool
-    3. 如果需要，则生成 Tool Calls
-    4. 如果不需要，则交给 Diagnosis Node
+    1. 读取 messages
+    2. 决定是否需要 Tool
+    3. 如果需要，生成 Tool Calls
+    4. 如果不需要，进入 Diagnosis Node
     """
 
     print("\n========== LLM Node ==========")
@@ -159,16 +194,6 @@ def llm_node(
 
     assistant_message = response.choices[0].message
 
-    if assistant_message.tool_calls:
-        print("[LLM Decision] Tool Call")
-
-        for tool_call in assistant_message.tool_calls:
-            print(
-                f"  -> {tool_call.function.name}"
-            )
-    else:
-        print("[LLM Decision] Ready for Diagnosis")
-
     assistant_message_dict = {
         "role": "assistant",
         "content": assistant_message.content,
@@ -176,6 +201,8 @@ def llm_node(
     }
 
     if assistant_message.tool_calls:
+        print("[LLM Decision] Tool Call")
+
         assistant_message_dict["tool_calls"] = [
             {
                 "id": tool_call.id,
@@ -188,6 +215,13 @@ def llm_node(
             for tool_call in assistant_message.tool_calls
         ]
 
+        for tool_call in assistant_message.tool_calls:
+            print(
+                f"  -> {tool_call.function.name}"
+            )
+    else:
+        print("[LLM Decision] Ready for Diagnosis")
+
     new_messages = list(
         state["messages"]
     )
@@ -198,7 +232,7 @@ def llm_node(
 
     return {
         "messages": new_messages,
-        "assistant_message": assistant_message,
+        "assistant_message": assistant_message_dict,
     }
 
 
@@ -209,34 +243,37 @@ def tool_node(
     Tool Node
 
     执行 LLM 返回的所有 Tool Calls，
-    并把查询结果写入：
-    1. messages
-    2. FabOpsState
+    并把查询结果写入 messages 和 FabOps State。
     """
 
     print("\n========== Tool Node ==========")
 
     assistant_message = state["assistant_message"]
+
+    if not assistant_message:
+        raise RuntimeError(
+            "Missing assistant message."
+        )
+
     fabops_state = state["fabops_state"]
 
     new_messages = list(
         state["messages"]
     )
 
-    for tool_call in assistant_message.tool_calls:
-
+    for tool_call in assistant_message["tool_calls"]:
         result = execute_tool(tool_call)
 
         update_fabops_state(
             fabops_state,
-            tool_call.function.name,
+            tool_call["function"]["name"],
             result,
         )
 
         new_messages.append(
             {
                 "role": "tool",
-                "tool_call_id": tool_call.id,
+                "tool_call_id": tool_call["id"],
                 "content": json.dumps(
                     result,
                     ensure_ascii=False,
@@ -272,35 +309,35 @@ Use the following FabOps data to diagnose the equipment problem.
 
 Equipment:
 {json.dumps(
-    fabops_state.equipment_status,
+    fabops_state["equipment_status"],
     ensure_ascii=False,
     indent=2,
 )}
 
 Recent Alarms:
 {json.dumps(
-    fabops_state.recent_alarms,
+    fabops_state["recent_alarms"],
     ensure_ascii=False,
     indent=2,
 )}
 
 Sensor Data:
 {json.dumps(
-    fabops_state.sensor_data,
+    fabops_state["sensor_data"],
     ensure_ascii=False,
     indent=2,
 )}
 
 Maintenance Records:
 {json.dumps(
-    fabops_state.maintenance_records,
+    fabops_state["maintenance_records"],
     ensure_ascii=False,
     indent=2,
 )}
 
 Recent Lots:
 {json.dumps(
-    fabops_state.recent_lots,
+    fabops_state["recent_lots"],
     ensure_ascii=False,
     indent=2,
 )}
@@ -313,6 +350,8 @@ Please provide:
 
 Do not invent data that does not exist.
 Clearly distinguish observed facts from diagnosis.
+Do not directly execute or assume approval for
+high-risk equipment actions.
 """
 
     response = client.chat.completions.create(
@@ -341,7 +380,7 @@ Clearly distinguish observed facts from diagnosis.
             "Diagnosis Node returned empty content."
         )
 
-    fabops_state.diagnosis = {
+    fabops_state["diagnosis"] = {
         "content": diagnosis_content,
     }
 
@@ -370,10 +409,16 @@ def route_after_llm(
         "assistant_message"
     ]
 
-    if assistant_message.tool_calls:
+    if not assistant_message:
+        raise RuntimeError(
+            "Missing assistant message."
+        )
+
+    if assistant_message["tool_calls"]:
         return "tools"
 
     return "diagnosis"
+
 
 def human_approval_node(
     state: AgentGraphState,
@@ -381,10 +426,10 @@ def human_approval_node(
     """
     Human-in-the-loop Node
 
-    Agent 只负责提出建议。
-    高风险动作必须由人确认。
+    使用 LangGraph interrupt()
+    暂停 Graph 并等待人工决定。
 
-    当前版本使用命令行模拟人工审批。
+    Checkpoint 会保存当前 Graph State。
     """
 
     print(
@@ -393,58 +438,58 @@ def human_approval_node(
 
     fabops_state = state["fabops_state"]
 
-    diagnosis = fabops_state.diagnosis
+    diagnosis = fabops_state["diagnosis"]
 
     if not diagnosis:
         raise RuntimeError(
             "No diagnosis available for human approval."
         )
 
+    approval_request = {
+        "message": (
+            "The Agent has completed the diagnosis "
+            "and recommends the actions above."
+        ),
+        "equipment": fabops_state["equipment_name"],
+        "diagnosis": diagnosis["content"],
+        "question": (
+            "Approve the Agent recommendation?"
+        ),
+    }
+
     print("\nAgent Diagnosis:")
     print(diagnosis["content"])
 
     print(
-        "\nThe Agent has provided a diagnosis "
-        "and recommended actions."
+        "\nThe Agent is waiting for human approval."
     )
 
-    print(
-        "Human approval is required before "
-        "any high-risk action."
+    approved = interrupt(
+        approval_request
     )
 
-    while True:
-        approval = input(
-            "\nApprove the Agent recommendation? [y/n]: "
-        ).strip().lower()
+    approved_text = str(
+        approved
+    ).strip().lower()
 
-        if approval == "y":
-            human_approved = True
+    human_approved = (
+        approved_text in {"y", "yes"}
+        or approved is True
+    )
 
-            print(
-                "\n[Human Decision] APPROVED"
-            )
-
-            break
-
-        if approval == "n":
-            human_approved = False
-
-            print(
-                "\n[Human Decision] REJECTED"
-            )
-
-            break
-
+    if human_approved:
         print(
-            "Invalid input. Please enter y or n."
+            "\n[Human Decision] APPROVED"
+        )
+    else:
+        print(
+            "\n[Human Decision] REJECTED"
         )
 
     return {
         "human_approved": human_approved,
         "fabops_state": fabops_state,
     }
-
 
 
 def build_graph():
@@ -457,13 +502,16 @@ def build_graph():
          ↓
        Tools
          ↓
-         LLM
+        LLM
        /   \
     Tools  Diagnosis
              ↓
        Human Approval
              ↓
             END
+
+    Checkpointer:
+        InMemorySaver
     """
 
     graph_builder = StateGraph(
@@ -518,7 +566,11 @@ def build_graph():
         END,
     )
 
-    return graph_builder.compile()
+    checkpointer = InMemorySaver()
+
+    return graph_builder.compile(
+        checkpointer=checkpointer
+    )
 
 
 def main():
@@ -527,8 +579,6 @@ def main():
         "LangGraph Agent Start "
         "=========="
     )
-
-    fabops_state = FabOpsState()
 
     initial_state: AgentGraphState = {
         "messages": [
@@ -549,6 +599,9 @@ Do not call tools unnecessarily.
 After collecting enough information,
 stop calling tools and allow the
 Diagnosis Node to analyze the data.
+
+The Agent may recommend high-risk actions,
+but such actions always require human approval.
 """,
             },
             {
@@ -559,16 +612,51 @@ Diagnosis Node to analyze the data.
                 ),
             },
         ],
-        "fabops_state": fabops_state,
+        "fabops_state": create_initial_fabops_state(),
         "assistant_message": None,
         "human_approved": None,
     }
 
     graph = build_graph()
 
-    result = graph.invoke(
-        initial_state
+    config = {
+        "configurable": {
+            "thread_id": "fabops-etch-01-e2034-demo"
+        }
+    }
+
+    print(
+        "\n========== First Invoke =========="
     )
+
+    result = graph.invoke(
+        initial_state,
+        config,
+    )
+
+    if "__interrupt__" in result:
+        print(
+            "\n========== Graph Interrupted =========="
+        )
+
+        print(
+            result["__interrupt__"]
+        )
+
+        approval = input(
+            "\nEnter approval [y/n]: "
+        ).strip().lower()
+
+        print(
+            "\n========== Resume Graph =========="
+        )
+
+        result = graph.invoke(
+            Command(
+                resume=approval
+            ),
+            config,
+        )
 
     final_state = result["fabops_state"]
 
@@ -578,44 +666,43 @@ Diagnosis Node to analyze the data.
 
     print(
         f"Equipment: "
-        f"{final_state.equipment_name}"
+        f"{final_state['equipment_name']}"
     )
 
     print(
         f"Equipment Status: "
-        f"{final_state.equipment_status}"
+        f"{final_state['equipment_status']}"
     )
 
     print(
         f"Recent Alarms: "
-        f"{len(final_state.recent_alarms)}"
+        f"{len(final_state['recent_alarms'])}"
     )
 
     print(
         f"Sensor Data: "
-        f"{len(final_state.sensor_data)}"
+        f"{len(final_state['sensor_data'])}"
     )
 
     print(
         f"Maintenance Records: "
-        f"{len(final_state.maintenance_records)}"
+        f"{len(final_state['maintenance_records'])}"
     )
 
     print(
         f"Recent Lots: "
-        f"{len(final_state.recent_lots)}"
+        f"{len(final_state['recent_lots'])}"
     )
 
-    print(
-        f"Diagnosis: "
-        f"{final_state.diagnosis}"
-    )
-    
     print(
         f"Human Approved: "
         f"{result['human_approved']}"
     )
 
+    print(
+        f"Diagnosis: "
+        f"{final_state['diagnosis']}"
+    )
 
 
 if __name__ == "__main__":

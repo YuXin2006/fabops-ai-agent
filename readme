@@ -856,3 +856,121 @@ the new workflow is as follows:
                                    END
 
 
+12. checkpoint/state management
+
+A simple input based approval is not enough for a real Agent workflow because the Agent should be able to:
+
+Diagnosis
+   ↓
+Human Approval
+   ↓
+Pause
+   ↓
+Save State
+   ↓
+Wait for Human
+   ↓
+Resume
+   ↓
+Continue Execution
+
+LangGraph provides Checkpointing and interrupt() to support this workflow.
+
+
+
+
+**Checkpointing**
+```python
+#the project can replace it with a PostgreSQL-based Checkpointer for persistent Agent state.
+from langgraph.checkpoint.memory import InMemorySaver 
+
+checkpointer = InMemorySaver() 
+
+graph = graph_builder.compile( checkpointer=checkpointer )
+```
+
+
+**thread_id**
+```python
+#Each Agent execution is identified by a thread_id.
+#The thread_id can be understood as the identifier of one Agent execution or conversation.
+#It allows LangGraph to know which Checkpoint should be resumed.
+config = { "configurable": { "thread_id": "fabops-etch-01-e2034-demo" } }
+```
+
+
+
+**interrupt**
+```python
+#When execution reaches interrupt,the graph pauses
+
+approval_request = {
+        "message": (
+            "The Agent has completed the diagnosis "
+            "and recommends the actions above."
+        ),
+        "equipment": fabops_state["equipment_name"],
+        "diagnosis": diagnosis["content"],
+        "question": (
+            "Approve the Agent recommendation?"
+        ),
+    }
+approved = interrupt( approval_request )
+```
+
+**resume**
+```python
+#After the human provides a decision, the Graph can be resumed with:
+
+graph.invoke(
+    Command(
+        resume=approval
+    ),
+    config,
+)
+```
+
+
+Current Test Result
+
+The current LangGraph implementation successfully demonstrated:
+
+LLM Node
+    ↓
+Tool Node
+    ↓
+LLM Node
+    ↓
+Diagnosis Node
+    ↓
+Human Approval
+    ↓
+interrupt()
+    ↓
+Graph Interrupted
+    ↓
+Human enters "y"
+    ↓
+Command(resume="y")
+    ↓
+Graph Resumed
+    ↓
+Human Approved: True
+    ↓
+Final FabOps State
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
