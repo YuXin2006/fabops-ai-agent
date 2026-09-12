@@ -795,13 +795,64 @@ The corresponding LangGraph structure is:
 This makes the Agent workflow more explicit and easier to extend.   
 
 
+10. conditional edges and Diagnosis Node
+
+The Diagnosis Node is responsible for analyzing the information stored in FabOpsState
+
+The diagnosis process is separated from Tool execution:
+
+**LLM Node**
+→ decide what information is needed
+
+**Tool Node**
+→ retrieve the information
+
+**Diagnosis Node**
+→ analyze the collected evidence
+
+Current Workflow
+
+The current LangGraph workflow is:
+
+                 ┌─────────────┐
+                 │  LLM Node   │
+                 └──────┬──────┘
+                        │
+                 tool_calls?
+                   /         \
+                 Yes          No
+                  ↓            ↓
+           ┌───────────┐  ┌──────────────┐
+           │ Tool Node │  │Diagnosis Node │
+           └─────┬─────┘  └──────┬───────┘
+                 │                 ↓
+                 └──→ LLM Node    END
+
+The Agent was successfully tested with the simulated ETCH_01 / E2034 fault scenario.
 
 
+11. human-in-the-loop
 
+for an industrial equipment diagnosis agent, the agent should not directly execute high-risk equipment actions.Instead ,the agent should provide accommendation and require the human comfirmation before high-risk action
 
+the new workflow is as follows:
 
-
-
-
+                 ┌─────────────┐
+                 │  LLM Node   │
+                 └──────┬──────┘
+                        │
+                 tool_calls?
+                   /         \
+                 Yes          No
+                  ↓            ↓
+           ┌───────────┐  ┌──────────────┐
+           │ Tool Node │  │Diagnosis Node │
+           └─────┬─────┘  └──────┬───────┘
+                 │                 ↓
+                 └──→ LLM Node    Recommendation
+                                   ↓
+                                  Human Approval
+                                    ↓
+                                   END
 
 

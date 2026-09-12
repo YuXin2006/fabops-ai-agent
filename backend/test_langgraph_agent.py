@@ -54,6 +54,7 @@ class AgentGraphState(TypedDict):
     messages: list[dict[str, Any]]
     fabops_state: FabOpsState
     assistant_message: Any
+    human_approved:bool | None
 
 
 TOOL_MAP = {
@@ -374,6 +375,77 @@ def route_after_llm(
 
     return "diagnosis"
 
+def human_approval_node(
+    state: AgentGraphState,
+) -> dict[str, Any]:
+    """
+    Human-in-the-loop Node
+
+    Agent 只负责提出建议。
+    高风险动作必须由人确认。
+
+    当前版本使用命令行模拟人工审批。
+    """
+
+    print(
+        "\n========== Human Approval =========="
+    )
+
+    fabops_state = state["fabops_state"]
+
+    diagnosis = fabops_state.diagnosis
+
+    if not diagnosis:
+        raise RuntimeError(
+            "No diagnosis available for human approval."
+        )
+
+    print("\nAgent Diagnosis:")
+    print(diagnosis["content"])
+
+    print(
+        "\nThe Agent has provided a diagnosis "
+        "and recommended actions."
+    )
+
+    print(
+        "Human approval is required before "
+        "any high-risk action."
+    )
+
+    while True:
+        approval = input(
+            "\nApprove the Agent recommendation? [y/n]: "
+        ).strip().lower()
+
+        if approval == "y":
+            human_approved = True
+
+            print(
+                "\n[Human Decision] APPROVED"
+            )
+
+            break
+
+        if approval == "n":
+            human_approved = False
+
+            print(
+                "\n[Human Decision] REJECTED"
+            )
+
+            break
+
+        print(
+            "Invalid input. Please enter y or n."
+        )
+
+    return {
+        "human_approved": human_approved,
+        "fabops_state": fabops_state,
+    }
+
+
 
 def build_graph():
     """
@@ -385,9 +457,11 @@ def build_graph():
          ↓
        Tools
          ↓
-        LLM
+         LLM
        /   \
     Tools  Diagnosis
+             ↓
+       Human Approval
              ↓
             END
     """
@@ -411,6 +485,11 @@ def build_graph():
         diagnosis_node,
     )
 
+    graph_builder.add_node(
+        "human_approval",
+        human_approval_node,
+    )
+
     graph_builder.set_entry_point(
         "llm"
     )
@@ -431,6 +510,11 @@ def build_graph():
 
     graph_builder.add_edge(
         "diagnosis",
+        "human_approval",
+    )
+
+    graph_builder.add_edge(
+        "human_approval",
         END,
     )
 
@@ -477,6 +561,7 @@ Diagnosis Node to analyze the data.
         ],
         "fabops_state": fabops_state,
         "assistant_message": None,
+        "human_approved": None,
     }
 
     graph = build_graph()
@@ -525,6 +610,12 @@ Diagnosis Node to analyze the data.
         f"Diagnosis: "
         f"{final_state.diagnosis}"
     )
+    
+    print(
+        f"Human Approved: "
+        f"{result['human_approved']}"
+    )
+
 
 
 if __name__ == "__main__":
