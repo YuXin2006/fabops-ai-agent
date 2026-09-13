@@ -959,14 +959,83 @@ Human Approved: True
     ↓
 Final FabOps State
 
+# phase 5
+
+1. MCP 
+
+In the past,tools are managed by python agent program.But suppose that in the future , FabOps agent have more than just MES tools.Gradually, a problem is arised that agent will strongly couple with every outside system.
+To solve this problem ,we can use MCP to manage the tools,whose core idea is providing a standard connection way with model context and these tools.
+
+MCP involves the following important concept:
+
+                 AI Application
+                       │
+                   MCP Client
+                       │
+                 MCP Protocol
+                       │
+                  MCP Server
+                  /    |    \
+                 /     |     \
+              Tools  Resources  Prompts
+
+**MCP Server**
+The service that exposing some abilities with MCP standard to AI agent app.helping us to manage
+the tools in a unified way.
+
+we can understand it as "abilities provider"
+
+it responsible for :
+- define the tools that the agent can use.
+- accept the calling requests
+- execute the tools
+- return the results
+
+**MCP Client**
+we can understand it as "abilities user"
+
+client is the agent which helps AI "initiate invokation request"
+
+**MCP Protocol**
+we can understand it as "united communication protocol"
+
+The protocol is the standard way for the client and server to communicate with each other.
 
 
+2. encapsulation
 
+then I encapsulate MES abilities into MCP in MCP server
 
+```python
 
+mcp = MCPServer(
+    "FabOps MCP Server",
+    instructions=(
+        "MCP server providing simulated Fab MES "
+        "equipment, alarm, sensor, maintenance, "
+        "and lot information."
+    ),
+)
+@mcp.tool()
+def get_equipment_status(
+    equipment_name: str,
+) -> dict:
 
+    return query_equipment_status(
+        equipment_name=equipment_name,
+    )
 
-
+@mcp.tool()
+def get_recent_alarms(
+    equipment_name: str,
+    limit: int = 10,
+) -> dict:
+    return query_recent_alarms(
+        equipment_name=equipment_name,
+        limit=limit,
+    )
+............
+```
 
 
 
