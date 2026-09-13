@@ -1,17 +1,19 @@
 import sys
 from pathlib import Path
 
+from mcp.server import MCPServer
 
-# mcp dev 会直接加载这个文件。
-# 为了保证项目根目录中的 backend 包可以被正确导入，
-# 这里显式把项目根目录加入 Python import path。
+
+# mcp_server.py 位于:
+# fabops-ai-agent/backend/mcp_server.py
+#
+# 这里显式把项目根目录加入 Python import path，
+# 保证作为独立 subprocess 启动时仍然可以导入 backend 包。
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-
-from mcp.server import MCPServer
 
 from backend.app.llm.tools import (
     get_equipment_status as query_equipment_status,
@@ -106,6 +108,10 @@ def get_recent_lots(
 
 
 if __name__ == "__main__":
+    # 本地开发阶段使用 stdio。
+    #
+    # MCP Client 会把这个文件作为子进程启动，
+    # 并通过 stdin / stdout 与它通信。
     mcp.run(
-        transport="streamable-http",
+        transport="stdio",
     )
