@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -5,6 +6,7 @@ from backend.app.database import SessionLocal
 from backend.app.models import Lot
 from backend.app.schemas import LotResponse
 
+logger=logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/lots",
@@ -19,6 +21,10 @@ router = APIRouter(
 def get_lots(
     equipment_id: int,
 ) -> list[Lot]:
+    logger.info(
+        "Querying lots for equipment: %s",
+        equipment_id,
+    )
     db = SessionLocal()
 
     try:

@@ -1,11 +1,18 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, HTTPException
+
+import logging
+from fastapi.responses import JSONResponse, HTMLResponse
 
 from backend.app.api.alarm import router as alarm_router
 from backend.app.api.equipment import router as equipment_router
 from backend.app.api.sensor import router as sensor_router
 from backend.app.api.lot import router as lot_router
 from backend.app.api.maintenance import router as maintenance_router
+from backend.app.logging_config import setup_logging
 
+setup_logging()
+
+logger=logging.getLogger(__name__)
 
 app = FastAPI(
     title="FabOps AI Agent",
@@ -19,6 +26,55 @@ app.include_router(alarm_router)
 app.include_router(sensor_router)
 app.include_router(lot_router)
 app.include_router(maintenance_router)
+
+
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(
+    request: Request,
+    exc: HTTPException,
+) -> JSONResponse:
+    logger.warning(
+        "HTTP error: %s %s -> %s",
+        request.method,
+        request.url.path,
+        exc.status_code,
+    )
+
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "detail": exc.detail,
+        },
+    )
+
+
+
+
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request, exc) ->JSONResponse :
+    logger.exception(
+        "Unhandled exception: %s %s",
+        request.method,
+        request.url.path,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "Internal server error",
+        },
+    )
+    
+    
+    
+    
+    
+    
+    
 @app.get("/health")
 def health_check() -> dict[str, str]:
+    logger.info("Health check")
     return {"status": "ok"}

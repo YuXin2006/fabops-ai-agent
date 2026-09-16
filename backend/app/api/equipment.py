@@ -1,9 +1,13 @@
+import logging
+
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 
 from backend.app.database import SessionLocal
 from backend.app.models import Equipment
 from backend.app.schemas import EquipmentResponse
+
+logger=logging.getLogger(__name__)
 
 
 router = APIRouter(
@@ -17,6 +21,7 @@ router = APIRouter(
     response_model=list[EquipmentResponse],
 )
 def get_equipment() -> list[Equipment]:
+    logger.info("Querying all equipment")
     db = SessionLocal()
 
     try:
@@ -37,6 +42,11 @@ def get_equipment() -> list[Equipment]:
 def get_equipment_by_id(
     equipment_id: int,
 ) -> Equipment:
+    logger.info(
+        "Querying equipment: %s",
+        equipment_id,
+    )
+    
     db = SessionLocal()
 
     try:

@@ -1041,5 +1041,46 @@ def get_recent_alarms(
 
 
 
+# phase 6
+1. refactoring fastapi 
+
+previously,all apis concentrates in 'backend/app/main.py`,while router ,database requiring ,and exception handling are coupled together.
+
+now ,I split Fastapi router by the business domain.
 
 
+backend/app/
+├── main.py
+├── database.py
+├── schemas.py
+├── logging_config.py
+├── models/
+│
+└── api/
+    ├── __init__.py
+    ├── equipment.py
+    ├── alarm.py
+    ├── sensor.py
+    ├── maintenance.py
+    └── lot.py
+
+main.py is responsible for:
+- create fastapi application
+- register all routers
+- register global exception handlers
+- provide health check 
+
+different router responsible for different business.
+
+2. logging/error handling
+   
+create  backend/app/logging_config.py which is responsible for united setting log format and log level
+
+the system now distinguishs three situations:
+
+
+- normal request  -> logger.info()
+
+- expected HTTP error -> HTTPException -> HTTP Exception Handler -> 400 / 404 / ...
+
+- unhandled system exception -> Global Exception Handler -> logger.exception()() -> HTTP 500

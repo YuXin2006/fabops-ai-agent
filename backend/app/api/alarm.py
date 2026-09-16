@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -5,6 +7,7 @@ from backend.app.database import SessionLocal
 from backend.app.models import Alarm
 from backend.app.schemas import AlarmResponse
 
+logger=logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/alarms",
@@ -17,6 +20,11 @@ router = APIRouter(
     response_model=list[AlarmResponse],
 )
 def get_alarms(equipment_id: int) -> list[Alarm]:
+    logger.info(
+        "Querying alarms for equipment: %s",
+        equipment_id,
+    )
+    
     db = SessionLocal()
 
     try:

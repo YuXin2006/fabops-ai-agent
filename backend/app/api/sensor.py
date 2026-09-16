@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter
 from sqlalchemy import select
 
@@ -5,6 +6,7 @@ from backend.app.database import SessionLocal
 from backend.app.models import SensorData
 from backend.app.schemas import SensorDataResponse
 
+logger=logging.getLogger(__name__)
 
 router = APIRouter(
     prefix="/sensor-data",
@@ -19,6 +21,10 @@ router = APIRouter(
 def get_sensor_data(
     equipment_id: int,
 ) -> list[SensorData]:
+    logger.info(
+        "Querying sensor data for equipment: %s",
+        equipment_id,
+    )
     db = SessionLocal()
 
     try:
