@@ -1084,3 +1084,18 @@ the system now distinguishs three situations:
 - expected HTTP error -> HTTPException -> HTTP Exception Handler -> 400 / 404 / ...
 
 - unhandled system exception -> Global Exception Handler -> logger.exception()() -> HTTP 500
+
+
+
+3. setting management/ deploy 
+
+Extract the configuration of database setting from code and Docker compose , all are injected uniformly by enviroment variables.
+
+setting configuration includes:
+- DB_HOST
+- DB_PORT
+- DB_NAME
+- DB_USER
+- DB_PASSWORD
+
+in this way,the same set of code can use variety database configuration between local enviroment and docker enviroment ,but not need to modify python code.
