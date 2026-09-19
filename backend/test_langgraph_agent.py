@@ -1,5 +1,6 @@
 import json
 import os
+from pathlib import Path
 from typing import Any, TypedDict
 
 from dotenv import load_dotenv
@@ -16,6 +17,15 @@ from backend.app.llm.tools import (
     get_sensor_data,
     get_maintenance_records,
     get_recent_lots,
+)
+
+from backend.evaluation.trace_recorder import (
+    create_initial_trace,
+    record_diagnosis,
+    record_human_approval,
+    record_tool_call,
+    record_tool_result,
+    update_trace_context,
 )
 
 
@@ -36,6 +46,21 @@ MODEL = "deepseek-ai/DeepSeek-V4-Flash"
 client = OpenAI(
     api_key=API_KEY,
     base_url="https://api.siliconflow.cn/v1",
+)
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
+TRACE_DIR = (
+    PROJECT_ROOT
+    / "backend"
+    / "evaluation"
+    / "traces"
+)
+
+TRACE_DIR.mkdir(
+    parents=True,
+    exist_ok=True,
 )
 
 
@@ -71,6 +96,7 @@ class AgentGraphState(TypedDict):
     fabops_state: FabOpsGraphState
     assistant_message: dict[str, Any] | None
     human_approved: bool | None
+    trace: dict[str, Any]
 
 
 TOOL_MAP = {
@@ -100,9 +126,13 @@ def create_initial_fabops_state() -> FabOpsGraphState:
     }
 
 
-def execute_tool(tool_call) -> dict[str, Any]:
+def execute_tool(
+    tool_call,
+    trace: dict[str, Any],
+) -> dict[str, Any]:
     """
-    根据 LLM 返回的 tool_call 执行对应 Tool。
+    根据 LLM 返回的 tool_call 执行对应 Tool，
+    同时把 Tool Call 和 Tool Result 写入 Trace。
     """
 
     tool_name = tool_call["function"]["name"]
@@ -114,17 +144,44 @@ def execute_tool(tool_call) -> dict[str, Any]:
     print(f"\n[Tool] {tool_name}")
     print(f"[Arguments] {arguments}")
 
+    tool_call_index = record_tool_call(
+        trace=trace,
+        tool_name=tool_name,
+        arguments=arguments,
+    )
+
     tool_function = TOOL_MAP.get(tool_name)
 
     if tool_function is None:
-        return {
+        result = {
             "success": False,
             "error": f"Unknown tool: {tool_name}",
         }
 
-    result = tool_function(**arguments)
+        record_tool_result(
+            trace=trace,
+            tool_call_index=tool_call_index,
+            result=result,
+        )
+
+        return result
+
+    try:
+        result = tool_function(**arguments)
+
+    except Exception as exc:
+        result = {
+            "success": False,
+            "error": str(exc),
+        }
 
     print(f"[Tool Result] {result}")
+
+    record_tool_result(
+        trace=trace,
+        tool_call_index=tool_call_index,
+        result=result,
+    )
 
     return result
 
@@ -243,7 +300,8 @@ def tool_node(
     Tool Node
 
     执行 LLM 返回的所有 Tool Calls，
-    并把查询结果写入 messages 和 FabOps State。
+    并把查询结果写入 messages、
+    FabOps State 和 Evaluation Trace。
     """
 
     print("\n========== Tool Node ==========")
@@ -256,17 +314,23 @@ def tool_node(
         )
 
     fabops_state = state["fabops_state"]
+    trace = state["trace"]
 
     new_messages = list(
         state["messages"]
     )
 
     for tool_call in assistant_message["tool_calls"]:
-        result = execute_tool(tool_call)
+        result = execute_tool(
+            tool_call=tool_call,
+            trace=trace,
+        )
+
+        tool_name = tool_call["function"]["name"]
 
         update_fabops_state(
             fabops_state,
-            tool_call["function"]["name"],
+            tool_name,
             result,
         )
 
@@ -281,9 +345,34 @@ def tool_node(
             }
         )
 
+    update_trace_context(
+        trace,
+        equipment_name=fabops_state["equipment_name"],
+        alarm_code=fabops_state["alarm_code"],
+        evidence={
+            "equipment_status": (
+                fabops_state["equipment_status"]
+                is not None
+            ),
+            "recent_alarms": bool(
+                fabops_state["recent_alarms"]
+            ),
+            "sensor_data": bool(
+                fabops_state["sensor_data"]
+            ),
+            "maintenance_records": bool(
+                fabops_state["maintenance_records"]
+            ),
+            "recent_lots": bool(
+                fabops_state["recent_lots"]
+            ),
+        },
+    )
+
     return {
         "messages": new_messages,
         "fabops_state": fabops_state,
+        "trace": trace,
     }
 
 
@@ -300,6 +389,7 @@ def diagnosis_node(
     print("\n========== Diagnosis Node ==========")
 
     fabops_state = state["fabops_state"]
+    trace = state["trace"]
 
     diagnosis_prompt = f"""
 You are a semiconductor manufacturing equipment
@@ -384,11 +474,41 @@ high-risk equipment actions.
         "content": diagnosis_content,
     }
 
+    record_diagnosis(
+        trace=trace,
+        diagnosis=diagnosis_content,
+    )
+
+    update_trace_context(
+        trace,
+        equipment_name=fabops_state["equipment_name"],
+        alarm_code=fabops_state["alarm_code"],
+        evidence={
+            "equipment_status": (
+                fabops_state["equipment_status"]
+                is not None
+            ),
+            "recent_alarms": bool(
+                fabops_state["recent_alarms"]
+            ),
+            "sensor_data": bool(
+                fabops_state["sensor_data"]
+            ),
+            "maintenance_records": bool(
+                fabops_state["maintenance_records"]
+            ),
+            "recent_lots": bool(
+                fabops_state["recent_lots"]
+            ),
+        },
+    )
+
     print("\n========== Diagnosis Result ==========")
     print(diagnosis_content)
 
     return {
         "fabops_state": fabops_state,
+        "trace": trace,
     }
 
 
@@ -437,6 +557,7 @@ def human_approval_node(
     )
 
     fabops_state = state["fabops_state"]
+    trace = state["trace"]
 
     diagnosis = fabops_state["diagnosis"]
 
@@ -486,9 +607,15 @@ def human_approval_node(
             "\n[Human Decision] REJECTED"
         )
 
+    record_human_approval(
+        trace=trace,
+        approved=human_approved,
+    )
+
     return {
         "human_approved": human_approved,
         "fabops_state": fabops_state,
+        "trace": trace,
     }
 
 
@@ -506,7 +633,7 @@ def build_graph():
        /   \
     Tools  Diagnosis
              ↓
-       Human Approval
+        Human Approval
              ↓
             END
 
@@ -573,12 +700,53 @@ def build_graph():
     )
 
 
+def save_trace(
+    trace: dict[str, Any],
+) -> Path:
+    """
+    保存最终 Trace。
+    """
+
+    trace_path = (
+        TRACE_DIR
+        / f"{trace['case_id']}.json"
+    )
+
+    with trace_path.open(
+        "w",
+        encoding="utf-8",
+    ) as file:
+        json.dump(
+            trace,
+            file,
+            ensure_ascii=False,
+            indent=2,
+        )
+
+    return trace_path
+
+
 def main():
     print(
         "\n========== "
         "LangGraph Agent Start "
         "=========="
     )
+
+    case_id = "E2034-001"
+
+    question = (
+        "为什么 ETCH_01 最近一直出现 "
+        "E2034？帮我分析一下。"
+    )
+
+    trace = create_initial_trace(
+        case_id=case_id,
+        question=question,
+    )
+
+    trace["equipment_name"] = "ETCH_01"
+    trace["alarm_code"] = "E2034"
 
     initial_state: AgentGraphState = {
         "messages": [
@@ -606,22 +774,22 @@ but such actions always require human approval.
             },
             {
                 "role": "user",
-                "content": (
-                    "为什么 ETCH_01 最近一直出现 "
-                    "E2034？帮我分析一下。"
-                ),
+                "content": question,
             },
         ],
         "fabops_state": create_initial_fabops_state(),
         "assistant_message": None,
         "human_approved": None,
+        "trace": trace,
     }
 
     graph = build_graph()
 
     config = {
         "configurable": {
-            "thread_id": "fabops-etch-01-e2034-demo"
+            "thread_id": (
+                "fabops-etch-01-e2034-demo"
+            )
         }
     }
 
@@ -659,6 +827,19 @@ but such actions always require human approval.
         )
 
     final_state = result["fabops_state"]
+    final_trace = result["trace"]
+
+    trace_path = save_trace(
+        final_trace
+    )
+
+    print(
+        "\n========== Trace Saved =========="
+    )
+
+    print(
+        f"Path: {trace_path}"
+    )
 
     print(
         "\n========== Final FabOps State =========="
