@@ -75,7 +75,7 @@ def build_evidence_from_trace(
     return evidence
 
 
-def main() -> None:
+def main(case_id_filter: str | None = None) -> bool:
     test_cases = load_json(DATASET_PATH)
 
     total_cases = 0
@@ -83,7 +83,11 @@ def main() -> None:
 
     for case in test_cases:
         case_id = case["case_id"]
-
+        if (
+            case_id_filter is not None
+            and case_id != case_id_filter
+        ):
+            continue
         trace_path = (
             TRACE_DIR
             / f"{case_id}.json"
@@ -378,7 +382,10 @@ def main() -> None:
         print(
             "Pass Rate: N/A"
         )
-
+    return (
+        total_cases > 0
+        and passed_cases == total_cases
+    )
 
 if __name__ == "__main__":
     main()

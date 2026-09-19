@@ -18,7 +18,9 @@ from backend.app.llm.tools import (
     get_maintenance_records,
     get_recent_lots,
 )
-
+from backend.evaluation.run_evaluation import (
+    main as run_evaluation,
+)
 from backend.evaluation.trace_recorder import (
     create_initial_trace,
     record_diagnosis,
@@ -840,7 +842,24 @@ but such actions always require human approval.
     print(
         f"Path: {trace_path}"
     )
+    print(
+    "\n========== Automatic Evaluation =========="
+   )
 
+    evaluation_passed = run_evaluation(
+        case_id
+    )
+
+    print(
+    "\n========== Evaluation Result =========="
+    )
+
+    print(
+    "Overall:",
+    "PASS" if evaluation_passed else "FAIL",
+    )
+    
+    
     print(
         "\n========== Final FabOps State =========="
     )
