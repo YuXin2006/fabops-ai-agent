@@ -172,3 +172,104 @@
     grid-template-columns: 1fr;
   }
 }
+
+.equipment-card {
+  cursor: pointer;
+}
+
+.equipment-card:hover {
+  border-color: #d1d5db;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+}
+
+.equipment-action {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f0f0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #2563eb;
+}
+
+.back-button {
+  margin-bottom: 20px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #2563eb;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.back-button:hover {
+  color: #1d4ed8;
+}
+
+.alarm-list {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+}
+
+.alarm-card {
+  padding: 20px 24px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+
+.alarm-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.alarm-main h2 {
+  margin: 10px 0 4px;
+  font-size: 22px;
+  color: #111827;
+}
+
+.alarm-main p {
+  margin: 0;
+  color: #6b7280;
+}
+
+.alarm-main time {
+  flex-shrink: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.severity {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.severity-high {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+.severity-medium {
+  color: #854d0e;
+  background: #fef9c3;
+}
+
+.severity-low {
+  color: #166534;
+  background: #dcfce7;
+}
+
+@media (max-width: 768px) {
+  .alarm-main {
+    flex-direction: column;
+  }
+}

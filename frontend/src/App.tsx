@@ -1,7 +1,4 @@
 import { useState, useEffect } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
 import './App.css'
 
 type Equipment = {
@@ -12,11 +9,24 @@ type Equipment = {
   location: string
 }
 
+type Alarm = {
+  id: number
+  equipment_id: number
+  alarm_code: string
+  message: string
+  timestamp: string
+  severity: string
+}
 
 function App() {
   const [equipment, setEquipment] = useState<Equipment[]>([])
+  const [alarms, setAlarms] = useState<Alarm[]>([])
+  const [selectedEquipment, setSelectedEquipment] =
+    useState<Equipment | null>(null)
   const [loading, setLoading] = useState(true)
+  const [alarmLoading, setAlarmLoading] = useState(false)
   const [error, setError] = useState('')
+  const [alarmError, setAlarmError] = useState('')
 
   useEffect(() => {
     fetch('http://127.0.0.1:8000/equipment')
@@ -37,68 +47,172 @@ function App() {
         setLoading(false)
       })
   }, [])
+  const handleEquipmentClick = (item: Equipment) => {
+    setSelectedEquipment(item)
+    setAlarms([])
+    setAlarmError('')
+    setAlarmLoading(true)
+
+    fetch(`http://127.0.0.1:8000/alarms/${item.id}`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Failed to fetch alarm data')
+        }
+
+        return response.json()
+      })
+      .then((data: Alarm[]) => {
+        setAlarms(data)
+      })
+      .catch((err: Error) => {
+        setAlarmError(err.message)
+      })
+      .finally(() => {
+        setAlarmLoading(false)
+      })
+  }
+
+  const handleBack = () => {
+    setSelectedEquipment(null)
+    setAlarms([])
+    setAlarmError('')
+  }
 
 
     return (
-    <main className="dashboard">
-      <header className="dashboard-header">
-        <div>
-          <p className="eyebrow">FABOPS AI AGENT</p>
-          <h1>Equipment Dashboard</h1>
-          <p className="subtitle">
-            Monitor equipment status across the fab.
-          </p>
-        </div>
+      <main className="dashboard">
+      {!selectedEquipment ? (
+        <>
+          <header className="dashboard-header">
+            <div>
+              <p className="eyebrow">FABOPS AI AGENT</p>
+              <h1>Equipment Dashboard</h1>
+              <p className="subtitle">
+                Monitor equipment status across the fab.
+              </p>
+            </div>
 
-        <div className="equipment-count">
-          <span>Total Equipment</span>
-          <strong>{equipment.length}</strong>
-        </div>
-      </header>
+            <div className="equipment-count">
+              <span>Total Equipment</span>
+              <strong>{equipment.length}</strong>
+            </div>
+          </header>
 
-      {loading && (
-        <div className="message">
-          Loading equipment data...
-        </div>
-      )}
+          {loading && (
+            <div className="message">
+              Loading equipment data...
+            </div>
+          )}
 
-      {error && (
-        <div className="message error">
-          Failed to load equipment data: {error}
-        </div>
-      )}
+          {error && (
+            <div className="message error">
+              Failed to load equipment data: {error}
+            </div>
+          )}
 
-      {!loading && !error && (
-        <section className="equipment-grid">
-          {equipment.map((item) => (
-            <article className="equipment-card" key={item.id}>
-              <div className="equipment-card-header">
-                <div>
-                  <p className="equipment-type">{item.type}</p>
-                  <h2>{item.name}</h2>
-                </div>
-
-                <span
-                  className={`status status-${item.status.toLowerCase()}`}
+          {!loading && !error && (
+            <section className="equipment-grid">
+              {equipment.map((item) => (
+                <article
+                  className="equipment-card"
+                  key={item.id}
+                  onClick={() => handleEquipmentClick(item)}
                 >
-                  {item.status}
-                </span>
-              </div>
+                  <div className="equipment-card-header">
+                    <div>
+                      <p className="equipment-type">{item.type}</p>
+                      <h2>{item.name}</h2>
+                    </div>
 
-              <div className="equipment-info">
-                <div>
-                  <span>Location</span>
-                  <strong>{item.location}</strong>
-                </div>
+                    <span
+                      className={`status status-${item.status.toLowerCase()}`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
 
-                <div>
-                  <span>Equipment ID</span>
-                  <strong>{item.id}</strong>
-                </div>
-              </div>
-            </article>
-          ))}
-        </section>
+                  <div className="equipment-info">
+                    <div>
+                      <span>Location</span>
+                      <strong>{item.location}</strong>
+                    </div>
+
+                    <div>
+                      <span>Equipment ID</span>
+                      <strong>{item.id}</strong>
+                    </div>
+                  </div>
+
+                  <div className="equipment-action">
+                    View alarms →
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+        </>
+      ) : (
+        <>
+          <header className="dashboard-header">
+            <div>
+              <button
+                type="button"
+                className="back-button"
+                onClick={handleBack}
+              >
+                ← Back to Equipment
+              </button>
+
+              <p className="eyebrow">FABOPS AI AGENT</p>
+              <h1>{selectedEquipment.name} Alarms</h1>
+              <p className="subtitle">
+                Alarm history for {selectedEquipment.name}.
+              </p>
+            </div>
+
+            <div className="equipment-count">
+              <span>Total Alarms</span>
+              <strong>{alarms.length}</strong>
+            </div>
+          </header>
+
+          {alarmLoading && (
+            <div className="message">
+              Loading alarm data...
+            </div>
+          )}
+
+          {alarmError && (
+            <div className="message error">
+              Failed to load alarm data: {alarmError}
+            </div>
+          )}
+
+          {!alarmLoading && !alarmError && (
+            <section className="alarm-list">
+              {alarms.map((alarm) => (
+                <article className="alarm-card" key={alarm.id}>
+                  <div className="alarm-main">
+                    <div>
+                      <span
+                        className={`severity severity-${alarm.severity.toLowerCase()}`}
+                      >
+                        {alarm.severity}
+                      </span>
+
+                      <h2>{alarm.alarm_code}</h2>
+                      <p>{alarm.message}</p>
+                    </div>
+
+                    <time>
+                      {new Date(alarm.timestamp).toLocaleString()}
+                    </time>
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+        </>
       )}
     </main>
   )

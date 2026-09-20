@@ -8,6 +8,7 @@ from backend.app.api.equipment import router as equipment_router
 from backend.app.api.sensor import router as sensor_router
 from backend.app.api.lot import router as lot_router
 from backend.app.api.maintenance import router as maintenance_router
+from backend.app.api.agent import router as agent_router
 from backend.app.logging_config import setup_logging
 
 setup_logging()
@@ -33,7 +34,7 @@ app.include_router(alarm_router)
 app.include_router(sensor_router)
 app.include_router(lot_router)
 app.include_router(maintenance_router)
-
+app.include_router(agent_router)
 
 
 
