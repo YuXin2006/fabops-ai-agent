@@ -27,6 +27,9 @@ function App() {
   const [alarmLoading, setAlarmLoading] = useState(false)
   const [error, setError] = useState('')
   const [alarmError, setAlarmError] = useState('')
+  const [diagnosis, setDiagnosis] = useState('')
+  const [diagnosisLoading, setDiagnosisLoading] = useState(false)
+  const [diagnosisError, setDiagnosisError] = useState('')
 
   useEffect(() => {
     fetch('http://127.0.0.1:8000/equipment')
@@ -77,10 +80,46 @@ function App() {
     setAlarms([])
     setAlarmError('')
   }
+  const handleDiagnosis = () => {
+    if (!selectedEquipment) {
+      return
+    }
+
+    setDiagnosis('')
+    setDiagnosisError('')
+    setDiagnosisLoading(true)
+
+    fetch('http://127.0.0.1:8000/agent/diagnose', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        equipment_name: selectedEquipment.name,
+        alarm_code: alarms[0]?.alarm_code ?? '',
+      }),
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Failed to run diagnosis')
+        }
+
+        return response.json()
+      })
+      .then((data) => {
+        setDiagnosis(data.diagnosis?.content ?? '')
+      })
+      .catch((err: Error) => {
+        setDiagnosisError(err.message)
+      })
+      .finally(() => {
+        setDiagnosisLoading(false)
+      })
+  }
 
 
-    return (
-      <main className="dashboard">
+  return (
+    <main className="dashboard">
       {!selectedEquipment ? (
         <>
           <header className="dashboard-header">
@@ -211,7 +250,38 @@ function App() {
                 </article>
               ))}
             </section>
+
+
           )}
+          <div className="diagnosis-panel">
+            <div>
+              <p className="eyebrow">FABOPS AI AGENT</p>
+              <h2>AI Diagnosis</h2>
+              <p className="diagnosis-subtitle">
+                Analyze the current alarm with the FabOps Agent.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="diagnosis-button"
+              onClick={handleDiagnosis}
+              disabled={diagnosisLoading || alarms.length === 0}
+            >
+              {diagnosisLoading
+                ? 'Analyzing...'
+                : 'Analyze with FabOps Agent'}
+            </button>
+            {diagnosisError && (
+              <div className="message error">
+                Failed to run diagnosis: {diagnosisError}
+              </div>
+            )}
+            {diagnosis && (
+              <div className="diagnosis-result">
+                <pre>{diagnosis}</pre>
+              </div>
+            )}
+          </div>
         </>
       )}
     </main>
