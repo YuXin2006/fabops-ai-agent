@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request, HTTPException
 
 import logging
 from fastapi.responses import JSONResponse, HTMLResponse
-
+from fastapi.middleware.cors import CORSMiddleware
 from backend.app.api.alarm import router as alarm_router
 from backend.app.api.equipment import router as equipment_router
 from backend.app.api.sensor import router as sensor_router
@@ -20,6 +20,13 @@ app = FastAPI(
     version="0.1.0",
 )
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://127.0.0.1:8001"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 app.include_router(equipment_router)
 app.include_router(alarm_router)
