@@ -1,0 +1,243 @@
+{
+  "case_id": "API-ETCH_01-E2034-1af6a84f",
+  "question": "为什么 ETCH_01 最近一直出现 E2034？帮我分析一下。",
+  "equipment_name": "ETCH_01",
+  "alarm_code": "E2034",
+  "tool_calls": [
+    {
+      "name": "get_equipment_status",
+      "arguments": {
+        "equipment_name": "ETCH_01"
+      },
+      "result": {
+        "success": true,
+        "equipment": {
+          "id": 1,
+          "name": "ETCH_01",
+          "type": "ETCH",
+          "status": "RUNNING",
+          "location": "FAB_A"
+        }
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_alarms",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 6,
+        "alarms": [
+          {
+            "id": 1,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T11:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 2,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T09:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 3,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T07:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 6,
+            "alarm_code": "E1051",
+            "message": "RF Power Fluctuation",
+            "timestamp": "2026-09-16T06:13:01.039477",
+            "severity": "MEDIUM"
+          },
+          {
+            "id": 4,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T05:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 5,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T03:13:01.039477",
+            "severity": "HIGH"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_sensor_data",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 10,
+        "sensor_data": [
+          {
+            "id": 10,
+            "timestamp": "2026-09-16T11:13:01.039477",
+            "pressure": 122.5,
+            "temperature": 67.7,
+            "rf_power": 89.2,
+            "pump_current": 12.05
+          },
+          {
+            "id": 9,
+            "timestamp": "2026-09-16T10:13:01.039477",
+            "pressure": 120.0,
+            "temperature": 67.4,
+            "rf_power": 90.4,
+            "pump_current": 11.6
+          },
+          {
+            "id": 8,
+            "timestamp": "2026-09-16T09:13:01.039477",
+            "pressure": 117.5,
+            "temperature": 67.1,
+            "rf_power": 91.6,
+            "pump_current": 11.15
+          },
+          {
+            "id": 7,
+            "timestamp": "2026-09-16T08:13:01.039477",
+            "pressure": 115.0,
+            "temperature": 66.8,
+            "rf_power": 92.8,
+            "pump_current": 10.7
+          },
+          {
+            "id": 6,
+            "timestamp": "2026-09-16T07:13:01.039477",
+            "pressure": 112.5,
+            "temperature": 66.5,
+            "rf_power": 94.0,
+            "pump_current": 10.25
+          },
+          {
+            "id": 5,
+            "timestamp": "2026-09-16T06:13:01.039477",
+            "pressure": 110.0,
+            "temperature": 66.2,
+            "rf_power": 95.2,
+            "pump_current": 9.8
+          },
+          {
+            "id": 4,
+            "timestamp": "2026-09-16T05:13:01.039477",
+            "pressure": 107.5,
+            "temperature": 65.9,
+            "rf_power": 96.4,
+            "pump_current": 9.35
+          },
+          {
+            "id": 3,
+            "timestamp": "2026-09-16T04:13:01.039477",
+            "pressure": 105.0,
+            "temperature": 65.6,
+            "rf_power": 97.6,
+            "pump_current": 8.9
+          },
+          {
+            "id": 2,
+            "timestamp": "2026-09-16T03:13:01.039477",
+            "pressure": 102.5,
+            "temperature": 65.3,
+            "rf_power": 98.8,
+            "pump_current": 8.45
+          },
+          {
+            "id": 1,
+            "timestamp": "2026-09-16T02:13:01.039477",
+            "pressure": 100.0,
+            "temperature": 65.0,
+            "rf_power": 100.0,
+            "pump_current": 8.0
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_maintenance_records",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 1,
+        "maintenance_records": [
+          {
+            "id": 1,
+            "maintenance_type": "INSPECTION",
+            "description": "Vacuum pump inspection",
+            "timestamp": "2026-06-18T12:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_lots",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 3,
+        "lots": [
+          {
+            "id": 3,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 47.8,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T08:13:01.039477"
+          },
+          {
+            "id": 2,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 44.2,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T06:13:01.039477"
+          },
+          {
+            "id": 1,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 42.5,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T04:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    }
+  ],
+  "evidence": {
+    "equipment_status": true,
+    "recent_alarms": true,
+    "sensor_data": true,
+    "maintenance_records": true,
+    "recent_lots": true
+  },
+  "diagnosis": "Based on the provided FabOps data, here is the diagnosis for **ETCH_01**.\n\n---\n\n### 1. Most Likely Root Cause (Diagnosis)\n\n**Vacuum pumping system degradation** (most likely the vacuum pump or associated foreline/throttle valve), resulting in reduced pumping speed. This is causing a progressively increasing baseline chamber pressure and forcing the pump to draw increasing current to attempt to maintain pressure.\n\n**Secondary effect**: The rising chamber pressure is destabilizing the plasma environment, which is altering RF power delivery (and triggering the RF fluctuation alarm) and increasing cycle time.\n\n---\n\n### 2. Supporting Evidence\n\n**Observed Facts from Data (not diagnosis):**\n\n- **Pressure (sensor):** Steadily increased linearly from **100.0** (02:13) to **122.5** (11:13) — an increase of +2.5 units per hour.\n- **Pump Current (sensor):** Steadily increased linearly from **8.0** (02:13) to **12.05** (11:13) — an increase of +0.45 units per hour.\n- **RF Power (sensor):** Steadily decreased linearly from **100.0** (02:13) to **89.2** (11:13) — a decrease of -1.2 units per hour.\n- **Alarms:** The `E2034` (Chamber Pressure Abnormal) alarm fired **every 2 hours** (03:13, 05:13, 07:13, 09:13, 11:13) with HIGH severity. A single `E1051` (RF Power Fluctuation) MEDIUM alarm occurred at 06:13.\n- **Lots:** Cycle time for `ETCH_PROCESS_A` increased from **42.5s** to **44.2s** to **47.8s** over consecutive lots.\n- **Maintenance:** Last maintenance was a `VACUUM PUMP INSPECTION` on **2026-06-18** (approximately 3 months prior to the fault).\n\n**How the data supports the diagnosis:**\n\n- The **simultaneous linear increase in Pressure AND Pump Current** is a classic signature of mechanical pumping degradation. If a passive gas leak were the sole cause, pressure would rise, but the pump would not necessarily draw *more* current (unless it's hitting a limit). Here, the pump is drawing 50% more current (8.0 → 12.05) while pressure is still rising, indicating the pump is working harder but less effectively (e.g., worn rotor/seals, clogged foreline, or a throttling valve failing).\n- **RF Power drop** is likely a **consequence** of higher chamber pressure altering plasma impedance and gas dynamics, rather than an independent electrical failure (since its decline is perfectly linear and mirrors the pressure rise). The RF fluctuation alarm at 06:13 is likely a transient caused by the pressure crossing a threshold.\n- **Increasing cycle time** confirms the process is physically being affected by the slipping chamber conditions.\n\n---\n\n### 3. Recommended Actions\n\n*Note: These are recommendations. Do not execute high-risk equipment actions without proper authorization, LOTO, and Fab safety protocols.*\n\n**Immediate (Low Risk - Monitor & Verify):**\n1. **Compare against setpoint:** Check the current SPC chart and recipe target for process pressure. Determine how far 122.5 is from the target (e.g., is the target 100?).\n2. **Check foreline/exhaust:** Visually inspect the vacuum pump exhaust and foreline for obvious blockages, condensation, or backpressure buildup.\n3. **Monitor closely:** If pressure exceeds the process control limit, stop processing (*recommended: place the tool in standby or PM mode*).\n\n**Short-Term (Medium Risk - Requires Approval)**:\n1. **Proactive PM / Pump Overhaul:** Given the pump was only inspected (not rebuilt) 3 months ago and is showing classic degradation signs, schedule a **pump rebuild or replacement** of the vacuum pump and check the throttle valve for proper operation.\n2. **Check foreline isolation valves:** Test whether the foreline isolation valves are fully opening or partially stuck.\n\n**Note:** Because the equipment status is currently `RUNNING`, it is recommended to halt production on this chamber until the pumping issue is resolved to prevent yield loss and potential damage to the RF generator or chamber components.\n\n---\n\n### 4. Uncertainty and Missing Evidence\n\n- **Gas Flow Rates (MFC data):** We do not have gas flow sensor data. Without this, we cannot 100% rule out a gas leak in the MFCs or chamber gas lines, which could also increase pressure. However, a gas leak would not typically cause the pump current to rise as dramatically as observed.\n- **Pump RPM / Pumping Speed data:** We do not have direct vacuum pump speed or performance curves to confirm mechanical wear vs. a flow restriction.\n- **Maintenance Details:** The June maintenance record states \"INSPECTION\" but does not mention whether any parts (seals, oil, filters) were replaced or if there were any findings.\n- **Pressure Setpoint:** The target base pressure and process pressure setpoints are not provided, so we cannot determine the exact threshold that is triggering the `E2034` alarm.\n- **Independent RF issue:** While the RF drop is assumed secondary to pressure, a small independent RF generator or matching network fault cannot be fully excluded without RF diagnostic logs (reflected power, matching network position).",
+  "human_approved": null
+}

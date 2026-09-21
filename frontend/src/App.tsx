@@ -30,6 +30,9 @@ function App() {
   const [diagnosis, setDiagnosis] = useState('')
   const [diagnosisLoading, setDiagnosisLoading] = useState(false)
   const [diagnosisError, setDiagnosisError] = useState('')
+  const [threadId, setThreadId] = useState('')
+  const [approvalLoading, setApprovalLoading] = useState(false)
+  const [approvalResult, setApprovalResult] = useState('')
 
   useEffect(() => {
     fetch('http://127.0.0.1:8000/equipment')
@@ -108,6 +111,8 @@ function App() {
       })
       .then((data) => {
         setDiagnosis(data.diagnosis?.content ?? '')
+        setThreadId(data.thread_id ?? '')
+        setApprovalResult('')
       })
       .catch((err: Error) => {
         setDiagnosisError(err.message)
@@ -117,6 +122,45 @@ function App() {
       })
   }
 
+  const handleApproval = (approved: boolean) => {
+    if (!threadId) {
+      return
+    }
+
+    setApprovalLoading(true)
+    setDiagnosisError('')
+
+    fetch('http://127.0.0.1:8000/agent/approve', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        thread_id: threadId,
+        approved,
+      }),
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Failed to submit approval')
+        }
+
+        return response.json()
+      })
+      .then((data) => {
+        setApprovalResult(
+          data.human_approved
+            ? 'Agent recommendation approved.'
+            : 'Agent recommendation rejected.',
+        )
+      })
+      .catch((err: Error) => {
+        setDiagnosisError(err.message)
+      })
+      .finally(() => {
+        setApprovalLoading(false)
+      })
+  }
 
   return (
     <main className="dashboard">
@@ -279,6 +323,40 @@ function App() {
             {diagnosis && (
               <div className="diagnosis-result">
                 <pre>{diagnosis}</pre>
+              </div>
+            )}
+            {diagnosis && threadId && !approvalResult && (
+              <div className="approval-panel">
+                <p className="approval-warning">
+                  Human approval is required before accepting
+                  the Agent recommendation.
+                </p>
+
+                <div className="approval-actions">
+                  <button
+                    type="button"
+                    className="approve-button"
+                    onClick={() => handleApproval(true)}
+                    disabled={approvalLoading}
+                  >
+                    {approvalLoading ? 'Submitting...' : 'Approve'}
+                  </button>
+
+                  <button
+                    type="button"
+                    className="reject-button"
+                    onClick={() => handleApproval(false)}
+                    disabled={approvalLoading}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {approvalResult && (
+              <div className="approval-result">
+                {approvalResult}
               </div>
             )}
           </div>

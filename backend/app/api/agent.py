@@ -2,6 +2,10 @@ import uuid
 
 from fastapi import APIRouter
 from pydantic import BaseModel
+from langgraph.types import Command
+from fastapi import HTTPException
+
+
 
 from backend.test_langgraph_agent import (
     build_graph,
@@ -16,19 +20,23 @@ router = APIRouter(
     tags=["Agent"],
 )
 
+agent_graph = build_graph()
 
 class DiagnosisRequest(BaseModel):
     equipment_name: str
     alarm_code: str
 
-
+class ApprovalRequest(BaseModel):
+    thread_id: str
+    approved: bool
+    
 @router.post("/diagnose")
 def diagnose_equipment(
     request: DiagnosisRequest,
 ) -> dict:
     """
     启动 FabOps LangGraph Agent，
-    获取设备故障诊断结果。
+    获取设备故障诊断结果并且等待人工审批。
     """
 
     case_id = (
@@ -36,6 +44,8 @@ def diagnose_equipment(
         f"{request.alarm_code}-"
         f"{uuid.uuid4().hex[:8]}"
     )
+    
+    thread_id = f"api-{uuid.uuid4().hex}"
 
     question = (
         f"为什么 {request.equipment_name} "
@@ -91,17 +101,15 @@ but such actions always require human approval.
         "trace": trace,
     }
 
-    graph = build_graph()
+    #graph = build_graph()
 
     config = {
-        "configurable": {
-            "thread_id": (
-                f"api-{uuid.uuid4().hex}"
-            )
-        }
+    "configurable": {
+        "thread_id": thread_id,
     }
+}
 
-    result = graph.invoke(
+    result = agent_graph.invoke(
         initial_state,
         config,
     )
@@ -117,6 +125,7 @@ but such actions always require human approval.
 
     return {
         "status": "diagnosis_ready",
+        "thread_id": thread_id,
         "equipment_name": (
             final_state["equipment_name"]
         ),
@@ -137,5 +146,53 @@ but such actions always require human approval.
             ),
         },
         "requires_human_approval": True,
-        "trace_path": str(trace_path),
+        "trace_path": str(
+          trace_path
+        ),
     }
+    
+@router.post("/approve")
+def approve_agent(
+    request: ApprovalRequest,
+) -> dict:
+    """
+    恢复被 interrupt() 暂停的 Agent Graph。
+    """
+
+    config = {
+        "configurable": {
+            "thread_id": request.thread_id,
+        }
+    }
+
+    try:
+        result = agent_graph.invoke(
+            Command(
+                resume="yes"
+                if request.approved
+                else "no"
+            ),
+            config,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to resume agent: {exc}",
+        ) from exc
+
+    final_state = result["fabops_state"]
+    final_trace = result["trace"]
+
+    return {
+        "status": "approved"
+        if request.approved
+        else "rejected",
+        "thread_id": request.thread_id,
+        "equipment_name": final_state["equipment_name"],
+        "alarm_code": final_state["alarm_code"],
+        "human_approved": result["human_approved"],
+        "diagnosis": final_state["diagnosis"],
+        "trace_path": str(
+            save_trace(final_trace)
+        ),
+    }   
