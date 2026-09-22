@@ -4,8 +4,11 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from langgraph.types import Command
 from fastapi import HTTPException
+from datetime import datetime
 
-
+from sqlalchemy import select
+from backend.app.database import SessionLocal
+from backend.app.models import Equipment, MaintenanceWorkOrder
 
 from backend.test_langgraph_agent import (
     build_graph,
@@ -95,7 +98,11 @@ but such actions always require human approval.
                 "content": question,
             },
         ],
-        "fabops_state": create_initial_fabops_state(),
+        "fabops_state": {
+            **create_initial_fabops_state(),
+            "equipment_name": request.equipment_name,
+            "alarm_code": request.alarm_code,
+        },
         "assistant_message": None,
         "human_approved": None,
         "trace": trace,
@@ -182,7 +189,56 @@ def approve_agent(
 
     final_state = result["fabops_state"]
     final_trace = result["trace"]
+    
+    work_order_no = None
+    #如果人工批准 执行创建maintaicenance work order
+    if request.approved:
+        db = SessionLocal()
 
+        try:
+            equipment = db.execute(
+                select(Equipment)
+                .where(
+                    Equipment.name
+                    == final_state["equipment_name"]
+                )
+            ).scalar_one_or_none()
+
+            if equipment is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail=(
+                        f"Equipment not found: "
+                        f"{final_state['equipment_name']}"
+                    ),
+                )
+
+            work_order_no = (
+                f"WO-{datetime.now():%Y%m%d%H%M%S}-"
+                f"{uuid.uuid4().hex[:4]}"
+            )
+
+            work_order = MaintenanceWorkOrder(
+                work_order_no=work_order_no,
+                equipment_id=equipment.id,
+                alarm_code=final_state["alarm_code"],
+                maintenance_type="VACUUM_PUMP_INSPECTION",
+                description=(
+                    "根据 Agent 故障诊断结果，"
+                    "检查 ETCH 设备真空泵及排气系统。"
+                ),
+                priority="HIGH",
+                status="OPEN",
+                created_at=datetime.now(),
+            )
+
+            db.add(work_order)
+            db.commit()
+
+        finally:
+            db.close()
+
+    
     return {
         "status": "approved"
         if request.approved
@@ -192,7 +248,8 @@ def approve_agent(
         "alarm_code": final_state["alarm_code"],
         "human_approved": result["human_approved"],
         "diagnosis": final_state["diagnosis"],
+        "work_order_no": work_order_no,
         "trace_path": str(
             save_trace(final_trace)
         ),
-    }   
+    }
