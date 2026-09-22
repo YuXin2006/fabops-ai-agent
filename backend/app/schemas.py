@@ -55,3 +55,16 @@ class LotResponse(BaseModel):
     cycle_time: float
     status: str
     timestamp: datetime
+    
+class MaintenanceWorkOrderResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    work_order_no: str
+    equipment_id: int
+    alarm_code: str
+    maintenance_type: str
+    description: str
+    priority: str
+    status: str
+    created_at: datetime    

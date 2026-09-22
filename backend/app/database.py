@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-load_dotenv()
+load_dotenv() 
 
 DB_HOST = os.getenv("DB_HOST", "127.0.0.1")
 DB_PORT = os.getenv("DB_PORT", "15432")
@@ -30,3 +30,10 @@ SessionLocal = sessionmaker(
     autoflush=False,
     autocommit=False,
 )
+'''
+$env:DB_HOST="127.0.0.1"
+$env:DB_PORT="15432"
+$env:DB_NAME="fabops"
+$env:DB_USER="fabops"
+$env:DB_PASSWORD="fabops_dev_password"
+'''

@@ -4,7 +4,7 @@ from .equipment import Equipment
 from .lot import Lot
 from .maintenance import Maintenance
 from .sensor_data import SensorData
-
+from .maintenance_work_order import MaintenanceWorkOrder
 __all__ = [
     "Base",
     "Equipment",
@@ -12,4 +12,5 @@ __all__ = [
     "SensorData",
     "Maintenance",
     "Lot",
+    "MaintenanceWorkOrder",
 ]
