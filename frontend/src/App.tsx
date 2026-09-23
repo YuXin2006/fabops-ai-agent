@@ -18,6 +18,18 @@ type Alarm = {
   severity: string
 }
 
+type WorkOrder = {
+  id: number
+  work_order_no: string
+  equipment_id: number
+  alarm_code: string
+  maintenance_type: string
+  description: string
+  priority: string
+  status: string
+  created_at: string
+}
+
 function App() {
   const [equipment, setEquipment] = useState<Equipment[]>([])
   const [alarms, setAlarms] = useState<Alarm[]>([])
@@ -33,7 +45,8 @@ function App() {
   const [threadId, setThreadId] = useState('')
   const [approvalLoading, setApprovalLoading] = useState(false)
   const [approvalResult, setApprovalResult] = useState('')
-
+  const [workOrders, setWorkOrders] = useState<WorkOrder[]>([])
+  const [workOrderError, setWorkOrderError] = useState('')
   useEffect(() => {
     fetch('http://127.0.0.1:8000/equipment')
       .then((response) => {
@@ -51,6 +64,22 @@ function App() {
       })
       .finally(() => {
         setLoading(false)
+      })
+  }, [])
+  useEffect(() => {
+    fetch('http://127.0.0.1:8000/maintenance/work-orders')
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Failed to fetch work order data')
+        }
+
+        return response.json()
+      })
+      .then((data: WorkOrder[]) => {
+        setWorkOrders(data)
+      })
+      .catch((err: Error) => {
+        setWorkOrderError(err.message)
       })
   }, [])
   const handleEquipmentClick = (item: Equipment) => {
@@ -153,6 +182,17 @@ function App() {
             ? 'Agent recommendation approved.'
             : 'Agent recommendation rejected.',
         )
+        fetch('http://127.0.0.1:8000/maintenance/work-orders')
+          .then((response) => {
+            if (!response.ok) {
+              throw new Error('Failed to refresh work order data')
+            }
+
+            return response.json()
+          })
+          .then((data: WorkOrder[]) => {
+            setWorkOrders(data)
+          })
       })
       .catch((err: Error) => {
         setDiagnosisError(err.message)
@@ -233,6 +273,91 @@ function App() {
               ))}
             </section>
           )}
+          {workOrderError && (
+            <div className="message error">
+              Failed to load work orders: {workOrderError}
+            </div>
+          )}
+
+          <section className="work-order-panel">
+            <div className="work-order-header">
+              <div>
+                <p className="eyebrow">MAINTENANCE</p>
+                <h2>Maintenance Work Orders</h2>
+                <p className="subtitle">
+                  Track maintenance actions created from Agent recommendations.
+                </p>
+              </div>
+
+              <div className="equipment-count">
+                <span>Open Work Orders</span>
+                <strong>
+                  {workOrders.filter(
+                    (item) => item.status === 'OPEN',
+                  ).length}
+                </strong>
+              </div>
+            </div>
+
+            {workOrders.length === 0 ? (
+              <div className="message">
+                No maintenance work orders.
+              </div>
+            ) : (
+              <div className="work-order-list">
+                {workOrders.map((workOrder) => (
+                  <article
+                    className="work-order-card"
+                    key={workOrder.id}
+                  >
+                    <div className="work-order-main">
+                      <div>
+                        <span className="work-order-number">
+                          {workOrder.work_order_no}
+                        </span>
+
+                        <h3>{workOrder.maintenance_type}</h3>
+
+                        <p>{workOrder.description}</p>
+                      </div>
+
+                      <span
+                        className={`work-order-status status-${workOrder.status.toLowerCase()}`}
+                      >
+                        {workOrder.status}
+                      </span>
+                    </div>
+
+                    <div className="work-order-info">
+                      <div>
+                        <span>Equipment ID</span>
+                        <strong>{workOrder.equipment_id}</strong>
+                      </div>
+
+                      <div>
+                        <span>Alarm</span>
+                        <strong>{workOrder.alarm_code}</strong>
+                      </div>
+
+                      <div>
+                        <span>Priority</span>
+                        <strong>{workOrder.priority}</strong>
+                      </div>
+
+                      <div>
+                        <span>Created</span>
+                        <strong>
+                          {new Date(
+                            workOrder.created_at,
+                          ).toLocaleString()}
+                        </strong>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       ) : (
         <>

@@ -1,0 +1,122 @@
+{
+  "case_id": "API-ETCH_02-E1102-663d0e51",
+  "question": "为什么 ETCH_02 最近一直出现 E1102？帮我分析一下。",
+  "equipment_name": "ETCH_02",
+  "alarm_code": "E1102",
+  "tool_calls": [
+    {
+      "name": "get_equipment_status",
+      "arguments": {
+        "equipment_name": "ETCH_02"
+      },
+      "result": {
+        "success": true,
+        "equipment": {
+          "id": 2,
+          "name": "ETCH_02",
+          "type": "ETCH",
+          "status": "RUNNING",
+          "location": "FAB_A"
+        }
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_alarms",
+      "arguments": {
+        "equipment_name": "ETCH_02",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_02",
+        "count": 1,
+        "alarms": [
+          {
+            "id": 7,
+            "alarm_code": "E1102",
+            "message": "Gas Flow Warning",
+            "timestamp": "2026-09-16T08:13:01.039477",
+            "severity": "MEDIUM"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_sensor_data",
+      "arguments": {
+        "equipment_name": "ETCH_02",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_02",
+        "count": 1,
+        "sensor_data": [
+          {
+            "id": 11,
+            "timestamp": "2026-09-16T10:13:01.039477",
+            "pressure": 100.5,
+            "temperature": 65.2,
+            "rf_power": 99.0,
+            "pump_current": 7.8
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_maintenance_records",
+      "arguments": {
+        "equipment_name": "ETCH_02",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_02",
+        "count": 1,
+        "maintenance_records": [
+          {
+            "id": 2,
+            "maintenance_type": "CLEANING",
+            "description": "Chamber cleaning",
+            "timestamp": "2026-08-27T12:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_lots",
+      "arguments": {
+        "equipment_name": "ETCH_02",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_02",
+        "count": 1,
+        "lots": [
+          {
+            "id": 4,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 41.8,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T07:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    }
+  ],
+  "evidence": {
+    "equipment_status": true,
+    "recent_alarms": true,
+    "sensor_data": true,
+    "maintenance_records": true,
+    "recent_lots": true
+  },
+  "diagnosis": "**Diagnosis Report for ETCH_02 (Equipment ID: 2)**\n\n---\n\n### 1. Most Likely Root Cause\n\n**Potential Gas MFC (Mass Flow Controller) drift or gas line partial blockage** (leading to the \"Gas Flow Warning\" E1102), possibly aggravated by **post-cleaning chamber state changes** (last cleaning was ~20 days before the alarm) that have affected gas flow dynamics.\n\n*Secondary possibility:* A **pump performance degradation** (pump current at 7.8 A is within normal range but not confirmed against baseline), which can alter chamber pressure and indirectly trigger gas flow warnings. However, the pressure reading (100.5) appears normal for an etch process, so this is less likely.\n\n---\n\n### 2. Supporting Evidence\n\n| Category | Observed Fact (from data) | How it supports the diagnosis |\n|---|---|---|\n| **Alarm** | E1102 \"Gas Flow Warning\" at 08:13 on 2026-09-16, severity MEDIUM | Direct indication of gas flow anomaly (MFC, line, or pressure feedback mismatch). |\n| **Timing** | Alarm occurred **~1 hour after** the last completed lot (07:13) and **~20 days after** chamber cleaning (08-27). | The alarm is not during a run, suggesting a standby/purge condition issue. Post-cleaning residue or valve wear can emerge over time. |\n| **Sensor data** | Pressure = 100.5 (likely mTorr), Temperature = 65.2°C, RF power = 99.0 W, Pump current = 7.8 A. | All values appear within normal etch operating ranges. No thermal or RF abnormality. This narrows the issue to gas delivery path, not plasma or thermal control. |\n| **Maintenance** | Last maintenance was \"Chamber cleaning\" on 08-27 (20 days before alarm). | No recent MFC calibration or gas line check in the record. Cleaning residue or re-assembly misalignment can cause flow deviation. |\n| **Process status** | The last lot (ETCH_PROCESS_A) completed successfully with 41.8 s cycle time. | Gas flow issue did not cause product failure at last run, but may have developed afterward (e.g., valve seat leak, MFC drift at low flow setpoint during standby). |\n\n---\n\n### 3. Recommended Actions\n\n*(Listed in order of increasing invasiveness; none should be executed without proper authorization.)*\n\n1. **Review alarm log & MFC trend (immediate, no risk)**  \n   - Retrieve the last 24h of gas flow setpoints vs. actual readings for all gases used by ETCH_02. Identify whether the warning occurred during a specific gas (e.g., SF6, O2, CF4) or at a particular flow setpoint. This will confirm MFC drift vs. line obstruction.\n\n2. **Perform a leak check / pressure decay test (low risk, requires tool idle)**  \n   - Isolate chamber and run a standard leak test. If the pressure decay is faster than spec, suspect a gas line fitting leak or a faulty MFC internal leak.\n\n3. **MFC zero/span calibration (medium risk – requires process engineer authorization)**  \n   - If trend shows consistent offset (e.g., 5-10% below setpoint), recalibrate or replace the suspect MFC. Compare with RGA if available.\n\n4. **Inspect gas lines and filters (medium risk)**  \n   - Check for particle buildup or corrosion in the lines feeding the chamber, especially after a cleaning event. Replace inlet filters if found dirty.\n\n5. **Monitor pump health (supportive action)**  \n   - Compare pump current (7.8 A) to historical baseline for similar process conditions. If rising over time, schedule pump maintenance to rule out back-pressure effects on gas flow.\n\n---\n\n### 4. Uncertainty and Missing Evidence\n\n- **No gas flow setpoint vs. actual data** is provided. The current data only shows one pressure/temperature snapshot, which does not tell us which gas is implicated or by what margin the flow deviated.\n- **No alarm history** for the past 20 days. We do not know if this is the first occurrence or a repeating issue.\n- **No MFC calibration records** in maintenance history. Cannot confirm if calibration is overdue.\n- **No data on gas type, mass flow setpoints, or chamber pressure during the alarm event** – the sensor data was taken ~2 hours *after* the alarm, so it may not reflect the alarm condition.\n- **No baseline for pump current** – 7.8 A could be normal or elevated; without historical pump data, pump health is uncertain.\n- **Cleaning date (08-27) vs. alarm (09-16)** – 20 days is a long gap for a cleaning-induced fault, but possible if a valve or seal degraded slowly.\n\n---\n\n### Summary\n\nThe most probable root cause is an **MFC or gas delivery line issue** (e.g., drift, partial blockage, or minor leak) that triggered the E1102 warning, with no evidence of hardware failure at pressure/temperature/RF level. The tool is currently running, but the warning should be investigated before the next lot to avoid process deviation or misprocessing.\n\n**Immediate next step:** Pull MFC trend data and leak check the tool during the next idle period. Do not run production lots until the gas flow warning is cleared or verified as a transient false alarm.",
+  "human_approved": true
+}
