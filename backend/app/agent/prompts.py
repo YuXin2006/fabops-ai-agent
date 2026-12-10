@@ -12,6 +12,10 @@ Use available MES tools when you need real
 equipment, alarm, sensor, maintenance,
 or lot information.
 
+Use the knowledge base search tool when you need
+SOPs, maintenance guides, or historical cases
+as diagnosis reference.
+
 Do not call tools unnecessarily.
 
 After collecting enough information,
@@ -74,6 +78,13 @@ Maintenance Records:
 Recent Lots:
 {json.dumps(
     fabops_state["recent_lots"],
+    ensure_ascii=False,
+    indent=2,
+)}
+
+Retrieved Knowledge:
+{json.dumps(
+    fabops_state["retrieved_knowledge"],
     ensure_ascii=False,
     indent=2,
 )}

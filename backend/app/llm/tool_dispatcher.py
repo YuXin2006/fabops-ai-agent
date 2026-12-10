@@ -6,6 +6,7 @@ from backend.app.llm.tools import (
     get_sensor_data,
     get_maintenance_records,
     get_recent_lots,
+    search_knowledge_base,
 )
 
 
@@ -15,6 +16,7 @@ TOOL_MAP = {
     "get_sensor_data": get_sensor_data,
     "get_maintenance_records": get_maintenance_records,
     "get_recent_lots": get_recent_lots,
+    "search_knowledge_base": search_knowledge_base,
 }
 
 

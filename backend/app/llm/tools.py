@@ -1,6 +1,7 @@
 from sqlalchemy import select
 
 from backend.app.database import SessionLocal
+from backend.app.knowledge.retriever import retrieve
 from backend.app.models.alarm import Alarm
 from backend.app.models.equipment import Equipment
 from backend.app.models.lot import Lot
@@ -240,3 +241,36 @@ def get_recent_lots(
                 for lot in lots
             ],
         }
+
+
+def search_knowledge_base(
+    query: str,
+    equipment_type: str | None = None,
+    alarm_code: str | None = None,
+    top_k: int = 3,
+) -> dict:
+    """
+    Search the FabOps knowledge base for diagnosis references,
+    including SOPs, maintenance guides and historical cases.
+    """
+
+    try:
+        results = retrieve(
+            query=query,
+            top_k=top_k,
+            equipment_type=equipment_type,
+            alarm_code=alarm_code,
+        )
+
+    except Exception as exc:
+        return {
+            "success": False,
+            "error": str(exc),
+        }
+
+    return {
+        "success": True,
+        "query": query,
+        "count": len(results),
+        "results": results,
+    }

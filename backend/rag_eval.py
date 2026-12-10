@@ -1,4 +1,4 @@
-from backend.rag import search_knowledge
+from backend.app.knowledge.retriever import retrieve
 
 
 EVALUATION_CASES = [
@@ -43,7 +43,7 @@ def evaluate(top_k: int = 3) -> None:
         query = case["query"]
         expected_sources = set(case["expected_sources"])
 
-        results = search_knowledge(
+        results = retrieve(
             query=query,
             top_k=top_k,
         )

@@ -93,3 +93,9 @@ def update_fabops_state(
             "lots",
             [],
         )
+
+    elif tool_name == "search_knowledge_base":
+        state["retrieved_knowledge"] = result.get(
+            "results",
+            [],
+        )

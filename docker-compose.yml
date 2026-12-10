@@ -36,6 +36,7 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      QDRANT_URL: http://qdrant:6333
     depends_on:
       - postgres
       - qdrant
