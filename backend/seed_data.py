@@ -1,6 +1,8 @@
 #模拟数据脚本
 from datetime import datetime, timedelta
 
+from sqlalchemy import select
+
 from backend.app.database import SessionLocal
 from backend.app.models import (
     Alarm,
@@ -15,6 +17,21 @@ def main() -> None:
     db = SessionLocal()
 
     try:
+        # --------------------------------------------------
+        # 0. Idempotency Guard
+        # --------------------------------------------------
+        existing_equipment = db.execute(
+            select(Equipment)
+            .where(Equipment.name == "ETCH_01")
+        ).scalar_one_or_none()
+
+        if existing_equipment is not None:
+            print(
+                "Mock Fab data already exists, "
+                "skip seeding."
+            )
+            return
+
         # --------------------------------------------------
         # 1. Equipment
         # --------------------------------------------------

@@ -1,0 +1,196 @@
+{
+  "case_id": "API-ETCH_01-E2034-bb2d41cf",
+  "question": "为什么 ETCH_01 最近一直出现 E2034？帮我分析一下。",
+  "equipment_name": "ETCH_01",
+  "alarm_code": "E2034",
+  "tool_calls": [
+    {
+      "name": "get_equipment_status",
+      "arguments": {
+        "equipment_name": "ETCH_01"
+      },
+      "result": {
+        "success": true,
+        "equipment": {
+          "id": 1,
+          "name": "ETCH_01",
+          "type": "ETCH",
+          "status": "RUNNING",
+          "location": "FAB_A"
+        }
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_alarms",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 5
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 5,
+        "alarms": [
+          {
+            "id": 1,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T11:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 2,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T09:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 3,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T07:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 6,
+            "alarm_code": "E1051",
+            "message": "RF Power Fluctuation",
+            "timestamp": "2026-09-16T06:13:01.039477",
+            "severity": "MEDIUM"
+          },
+          {
+            "id": 4,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T05:13:01.039477",
+            "severity": "HIGH"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_sensor_data",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 5
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 5,
+        "sensor_data": [
+          {
+            "id": 10,
+            "timestamp": "2026-09-16T11:13:01.039477",
+            "pressure": 122.5,
+            "temperature": 67.7,
+            "rf_power": 89.2,
+            "pump_current": 12.05
+          },
+          {
+            "id": 9,
+            "timestamp": "2026-09-16T10:13:01.039477",
+            "pressure": 120.0,
+            "temperature": 67.4,
+            "rf_power": 90.4,
+            "pump_current": 11.6
+          },
+          {
+            "id": 8,
+            "timestamp": "2026-09-16T09:13:01.039477",
+            "pressure": 117.5,
+            "temperature": 67.1,
+            "rf_power": 91.6,
+            "pump_current": 11.15
+          },
+          {
+            "id": 7,
+            "timestamp": "2026-09-16T08:13:01.039477",
+            "pressure": 115.0,
+            "temperature": 66.8,
+            "rf_power": 92.8,
+            "pump_current": 10.7
+          },
+          {
+            "id": 6,
+            "timestamp": "2026-09-16T07:13:01.039477",
+            "pressure": 112.5,
+            "temperature": 66.5,
+            "rf_power": 94.0,
+            "pump_current": 10.25
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_maintenance_records",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 5
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 1,
+        "maintenance_records": [
+          {
+            "id": 1,
+            "maintenance_type": "INSPECTION",
+            "description": "Vacuum pump inspection",
+            "timestamp": "2026-06-18T12:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_lots",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 5
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 3,
+        "lots": [
+          {
+            "id": 3,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 47.8,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T08:13:01.039477"
+          },
+          {
+            "id": 2,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 44.2,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T06:13:01.039477"
+          },
+          {
+            "id": 1,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 42.5,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T04:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    }
+  ],
+  "evidence": {
+    "equipment_status": true,
+    "recent_alarms": true,
+    "sensor_data": true,
+    "maintenance_records": true,
+    "recent_lots": true
+  },
+  "diagnosis": "1. Most likely root cause: 真空泵效率下降导致腔体压力控制异常，泵电流随运行时间线性升高，触发 E2034。\n2. Supporting evidence: 泵电流持续上升、腔体压力偏高、E2034 反复出现、近期无对应保养记录。\n3. Recommended actions: 安排真空泵检查与排气系统清洁，检查干泵密封与轴承。\n4. Uncertainty: 缺少泵振动与温度数据，无法完全排除前级管路堵塞。",
+  "human_approved": true
+}

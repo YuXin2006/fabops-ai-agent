@@ -1,6 +1,6 @@
 from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
-
+from qdrant_client.models import FieldCondition, Filter, MatchValue
 
 QDRANT_URL = "http://127.0.0.1:6333"
 COLLECTION_NAME = "fabops_knowledge"
@@ -15,6 +15,8 @@ def create_embedding_model() -> SentenceTransformer:
 def search_knowledge(
     query: str,
     top_k: int = 3,
+    equipment_type: str | None = None,
+    alarm_code: str | None = None,
 ) -> list[dict]:
     """
     Search the most relevant knowledge chunks for a user query.
@@ -31,10 +33,32 @@ def search_knowledge(
         url=QDRANT_URL,
         trust_env=False,
     )
+    query_filter = None
+    conditions = []
 
+    if equipment_type:
+        conditions.append(
+            FieldCondition(
+                key="equipment_type",
+                match=MatchValue(value=equipment_type),
+            )
+        )
+
+    if alarm_code:
+        conditions.append(
+            FieldCondition(
+                key="alarm_code",
+                match=MatchValue(value=alarm_code),
+            )
+        )
+
+    if conditions:
+        query_filter = Filter(must=conditions)
+    
     results = client.query_points(
         collection_name=COLLECTION_NAME,
         query=query_vector,
+        query_filter=query_filter,
         limit=top_k,
     ).points
 
@@ -48,6 +72,8 @@ def search_knowledge(
                 "source": result.payload.get("source"),
                 "document_type": result.payload.get("document_type"),
                 "section": result.payload.get("section"),
+                "equipment_type": result.payload.get("equipment_type"),
+                "alarm_code": result.payload.get("alarm_code"),
             }
         )
 
@@ -60,7 +86,12 @@ def main() -> None:
     print("=== RAG Search ===")
     print(f"Query: {query}")
 
-    results = search_knowledge(query, top_k=3)
+    results = search_knowledge(
+        query,
+        top_k=3,
+        equipment_type="ETCH",
+        #alarm_code="E2034",
+    )
 
     for index, result in enumerate(results, start=1):
         print("\n" + "=" * 60)
@@ -69,6 +100,8 @@ def main() -> None:
         print(f"Source: {result['source']}")
         print(f"Type: {result['document_type']}")
         print(f"Section: {result['section']}")
+        print(f"Equipment Type: {result['equipment_type']}")
+        print(f"Alarm Code: {result['alarm_code']}")
         print("Content:")
         print(result["content"])
 

@@ -1,37 +1,16 @@
 import json
-import os
-from openai import OpenAI
-from dotenv import load_dotenv
+
+from backend.app.agent.prompts import SYSTEM_PROMPT
+from backend.app.agent.state import (
+    create_initial_fabops_state,
+    update_fabops_state,
+)
 from backend.app.llm.agent_tools import TOOLS
-from backend.app.agent.state import FabOpsState
-from backend.app.llm.tools import (
-    get_equipment_status,
-    get_recent_alarms,
-    get_sensor_data,
-    get_maintenance_records,
-    get_recent_lots,
+from backend.app.llm.llm_client import (
+    MODEL,
+    get_client,
 )
-
-load_dotenv()
-
-
-api_key = os.getenv("DEEPSEEK_API_KEY")
-
-MODEL = "deepseek-ai/DeepSeek-V4-Flash"
-
-client = OpenAI(
-    api_key=api_key,
-    base_url="https://api.siliconflow.cn/v1",
-)
-
-
-TOOL_MAP = {
-    "get_equipment_status": get_equipment_status,
-    "get_recent_alarms": get_recent_alarms,
-    "get_sensor_data": get_sensor_data,
-    "get_maintenance_records": get_maintenance_records,
-    "get_recent_lots": get_recent_lots,
-}
+from backend.app.llm.tool_dispatcher import TOOL_MAP
 
 
 MAX_STEPS = 10
@@ -48,7 +27,8 @@ def execute_tool(tool_call):
 
     if tool_function is None:
         return {
-            "error": f"Unknown tool: {tool_name}"
+            "success": False,
+            "error": f"Unknown tool: {tool_name}",
         }
 
     result = tool_function(**arguments)
@@ -57,61 +37,22 @@ def execute_tool(tool_call):
 
     return result
 
-def update_state(state: FabOpsState, tool_name: str, result: dict):
-    """
-    根据 Tool 类型，把 Tool Result 保存到 Agent State。
-    """
-
-    if tool_name == "get_equipment_status":
-        equipment = result.get("equipment")
-
-        if equipment:
-            state.equipment_status = equipment
-            state.equipment_name = equipment.get("name")
-
-    elif tool_name == "get_recent_alarms":
-        state.recent_alarms = result.get("alarms", [])
-
-    elif tool_name == "get_sensor_data":
-        state.sensor_data = result.get("sensor_data", [])
-
-    elif tool_name == "get_maintenance_records":
-        state.maintenance_records = result.get(
-            "maintenance_records",
-            [],
-        )
-
-    elif tool_name == "get_recent_lots":
-        state.recent_lots = result.get(
-            "lots",
-            [],
-        )
 
 def main():
-    state = FabOpsState()
+    state = create_initial_fabops_state()
+
     messages = [
         {
             "role": "system",
-            "content": """
-You are FabOps AI Agent.
-
-You help semiconductor manufacturing engineers
-diagnose equipment problems.
-
-Use available MES tools when you need real equipment,
-alarm, sensor, maintenance, or lot information.
-
-Do not call tools unnecessarily.
-
-After collecting enough information,
-stop calling tools and provide a diagnosis.
-""",
+            "content": SYSTEM_PROMPT,
         },
         {
             "role": "user",
             "content": "为什么 ETCH_01 最近一直出现 E2034？帮我分析一下。",
         },
     ]
+
+    client = get_client()
 
     for step in range(MAX_STEPS):
 
@@ -126,20 +67,16 @@ stop calling tools and provide a diagnosis.
 
         assistant_message = response.choices[0].message
 
-        # 没有 Tool Call
-        # 说明 LLM 认为已经收集了足够的信息
-        # 可以直接回答用户
         if not assistant_message.tool_calls:
 
             print("\n========== Final Answer ==========")
             print(assistant_message.content)
-            state.diagnosis = {
+            state["diagnosis"] = {
                 "content": assistant_message.content
             }
 
             break
 
-        # 保存 LLM 的 Tool Call
         messages.append(
             {
                 "role": "assistant",
@@ -158,17 +95,15 @@ stop calling tools and provide a diagnosis.
             }
         )
 
-        # 执行 Tool
         for tool_call in assistant_message.tool_calls:
 
             result = execute_tool(tool_call)
-            update_state(
+            update_fabops_state(
                 state,
                 tool_call.function.name,
                 result,
             )
 
-            # 把 Tool Result 返回给 LLM
             messages.append(
                 {
                     "role": "tool",
@@ -182,37 +117,40 @@ stop calling tools and provide a diagnosis.
 
     else:
         print("\nAgent stopped: maximum steps reached.")
+
     print(
         "\n========== Agent State =========="
     )
 
     print(
-        f"Equipment: {state.equipment_name}"
+        f"Equipment: {state['equipment_name']}"
     )
 
     print(
-        f"Equipment Status: {state.equipment_status}"
+        f"Equipment Status: {state['equipment_status']}"
     )
 
     print(
-        f"Recent Alarms: {len(state.recent_alarms)}"
+        f"Recent Alarms: {len(state['recent_alarms'])}"
     )
 
     print(
-        f"Sensor Data: {len(state.sensor_data)}"
+        f"Sensor Data: {len(state['sensor_data'])}"
     )
 
     print(
         f"Maintenance Records: "
-        f"{len(state.maintenance_records)}"
+        f"{len(state['maintenance_records'])}"
     )
 
     print(
-        f"Recent Lots: {len(state.recent_lots)}"
+        f"Recent Lots: {len(state['recent_lots'])}"
     )
+
     print(
-        f"Diagnosis: {state.diagnosis}"
+        f"Diagnosis: {state['diagnosis']}"
     )
+
 
 if __name__ == "__main__":
     main()

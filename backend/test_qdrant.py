@@ -41,7 +41,20 @@ def main() -> None:
     print("Collection:", COLLECTION_NAME)
     print("Vector size:", collection_info.config.params.vectors.size)
     print("Distance:", collection_info.config.params.vectors.distance)
+    
+    points, _ = client.scroll(
+    collection_name=COLLECTION_NAME,
+    limit=5,
+    with_payload=True,
+    with_vectors=False,
+    )
 
+    print("\n=== Payload Test ===")
+
+    for point in points:
+        print("\n" + "=" * 60)
+        print("ID:", point.id)
+        print("Payload:", point.payload)
 
 if __name__ == "__main__":
     main()

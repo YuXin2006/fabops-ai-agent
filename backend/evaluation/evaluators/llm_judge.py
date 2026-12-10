@@ -1,28 +1,9 @@
 import json
-import os
 from typing import Any
 
-from dotenv import load_dotenv
-from openai import OpenAI
-
-
-load_dotenv()
-
-
-API_KEY = os.getenv("DEEPSEEK_API_KEY")
-
-if not API_KEY:
-    raise RuntimeError(
-        "DEEPSEEK_API_KEY is not configured."
-    )
-
-
-MODEL = "deepseek-ai/DeepSeek-V4-Flash"
-
-
-client = OpenAI(
-    api_key=API_KEY,
-    base_url="https://api.siliconflow.cn/v1",
+from backend.app.llm.llm_client import (
+    MODEL,
+    get_client,
 )
 
 
@@ -206,7 +187,7 @@ def evaluate_with_llm_judge(
         evidence=evidence,
     )
 
-    response = client.chat.completions.create(
+    response = get_client().chat.completions.create(
         model=MODEL,
         messages=[
             {

@@ -1,0 +1,246 @@
+import uuid
+from datetime import datetime
+from typing import Any
+
+from fastapi import HTTPException
+from langgraph.types import Command
+from sqlalchemy import select
+
+from backend.app.agent.graph import build_graph
+from backend.app.agent.prompts import SYSTEM_PROMPT
+from backend.app.agent.state import create_initial_fabops_state
+from backend.app.database import SessionLocal
+from backend.app.models import Equipment, MaintenanceWorkOrder
+from backend.evaluation.trace_recorder import create_initial_trace
+from backend.evaluation.trace_store import save_trace
+
+
+_graph = None
+
+
+def get_graph() -> Any:
+    """
+    返回进程内共享的 Agent Graph。
+
+    惰性构建，避免 import 阶段就创建 Checkpointer。
+    """
+
+    global _graph
+
+    if _graph is None:
+        _graph = build_graph()
+
+    return _graph
+
+
+def run_diagnosis(
+    equipment_name: str,
+    alarm_code: str,
+) -> dict[str, Any]:
+    """
+    启动 FabOps LangGraph Agent，
+    获取设备故障诊断结果并且等待人工审批。
+    """
+
+    case_id = (
+        f"API-{equipment_name}-"
+        f"{alarm_code}-"
+        f"{uuid.uuid4().hex[:8]}"
+    )
+
+    thread_id = f"api-{uuid.uuid4().hex}"
+
+    question = (
+        f"为什么 {equipment_name} "
+        f"最近一直出现 {alarm_code}？"
+        "帮我分析一下。"
+    )
+
+    trace = create_initial_trace(
+        case_id=case_id,
+        question=question,
+    )
+
+    trace["equipment_name"] = equipment_name
+    trace["alarm_code"] = alarm_code
+
+    initial_state = {
+        "messages": [
+            {
+                "role": "system",
+                "content": SYSTEM_PROMPT,
+            },
+            {
+                "role": "user",
+                "content": question,
+            },
+        ],
+        "fabops_state": {
+            **create_initial_fabops_state(),
+            "equipment_name": equipment_name,
+            "alarm_code": alarm_code,
+        },
+        "assistant_message": None,
+        "human_approved": None,
+        "trace": trace,
+    }
+
+    config = {
+        "configurable": {
+            "thread_id": thread_id,
+        }
+    }
+
+    result = get_graph().invoke(
+        initial_state,
+        config,
+    )
+
+    final_state = result["fabops_state"]
+    final_trace = result["trace"]
+
+    trace_path = save_trace(
+        final_trace
+    )
+
+    diagnosis = final_state["diagnosis"]
+
+    return {
+        "status": "diagnosis_ready",
+        "thread_id": thread_id,
+        "equipment_name": (
+            final_state["equipment_name"]
+        ),
+        "alarm_code": alarm_code,
+        "diagnosis": diagnosis,
+        "evidence": {
+            "recent_alarms": len(
+                final_state["recent_alarms"]
+            ),
+            "sensor_data": len(
+                final_state["sensor_data"]
+            ),
+            "maintenance_records": len(
+                final_state["maintenance_records"]
+            ),
+            "recent_lots": len(
+                final_state["recent_lots"]
+            ),
+        },
+        "requires_human_approval": True,
+        "trace_path": str(
+            trace_path
+        ),
+    }
+
+
+def create_work_order(
+    equipment_name: str,
+    alarm_code: str,
+) -> str:
+    """
+    人工批准后，根据诊断结果创建维修工单。
+    """
+
+    db = SessionLocal()
+
+    try:
+        equipment = db.execute(
+            select(Equipment)
+            .where(
+                Equipment.name
+                == equipment_name
+            )
+        ).scalar_one_or_none()
+
+        if equipment is None:
+            raise HTTPException(
+                status_code=404,
+                detail=(
+                    f"Equipment not found: "
+                    f"{equipment_name}"
+                ),
+            )
+
+        work_order_no = (
+            f"WO-{datetime.now():%Y%m%d%H%M%S}-"
+            f"{uuid.uuid4().hex[:4]}"
+        )
+
+        work_order = MaintenanceWorkOrder(
+            work_order_no=work_order_no,
+            equipment_id=equipment.id,
+            alarm_code=alarm_code,
+            maintenance_type="VACUUM_PUMP_INSPECTION",
+            description=(
+                "根据 Agent 故障诊断结果，"
+                "检查 ETCH 设备真空泵及排气系统。"
+            ),
+            priority="HIGH",
+            status="OPEN",
+            created_at=datetime.now(),
+        )
+
+        db.add(work_order)
+        db.commit()
+
+        return work_order_no
+
+    finally:
+        db.close()
+
+
+def resume_approval(
+    thread_id: str,
+    approved: bool,
+) -> dict[str, Any]:
+    """
+    恢复被 interrupt() 暂停的 Agent Graph。
+    """
+
+    config = {
+        "configurable": {
+            "thread_id": thread_id,
+        }
+    }
+
+    try:
+        result = get_graph().invoke(
+            Command(
+                resume="yes"
+                if approved
+                else "no"
+            ),
+            config,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to resume agent: {exc}",
+        ) from exc
+
+    final_state = result["fabops_state"]
+    final_trace = result["trace"]
+
+    work_order_no = None
+
+    if approved:
+        work_order_no = create_work_order(
+            equipment_name=final_state["equipment_name"],
+            alarm_code=final_state["alarm_code"],
+        )
+
+    return {
+        "status": "approved"
+        if approved
+        else "rejected",
+        "thread_id": thread_id,
+        "equipment_name": final_state["equipment_name"],
+        "alarm_code": final_state["alarm_code"],
+        "human_approved": result["human_approved"],
+        "diagnosis": final_state["diagnosis"],
+        "work_order_no": work_order_no,
+        "trace_path": str(
+            save_trace(final_trace)
+        ),
+    }

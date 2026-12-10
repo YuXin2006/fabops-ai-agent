@@ -1,47 +1,95 @@
-from typing import Any
+from typing import Any, TypedDict
 
 
-class FabOpsState:
+class FabOpsGraphState(TypedDict):
     """
-    FabOps Agent 在一次任务执行过程中的状态。
+    FabOps 业务状态（可序列化）。
 
-    State 用来保存：
-    - 用户任务相关信息
-    - Tool 查询结果
-    - RAG 检索结果
-    - 最终诊断结果
+    只使用基础 Python 数据类型，
+    保证 LangGraph Checkpoint 可以序列化。
     """
 
-    def __init__(self):
-        # =========================
-        # 1. 当前任务基本信息
-        # =========================
+    equipment_name: str | None
+    alarm_code: str | None
 
-        self.equipment_name: str | None = None
-        self.alarm_code: str | None = None
+    equipment_status: dict[str, Any] | None
+    recent_alarms: list[dict[str, Any]]
+    sensor_data: list[dict[str, Any]]
+    maintenance_records: list[dict[str, Any]]
+    recent_lots: list[dict[str, Any]]
 
-        # =========================
-        # 2. MES / Equipment 数据
-        # =========================
+    retrieved_knowledge: list[dict[str, Any]]
+    diagnosis: dict[str, Any] | None
 
-        self.equipment_status: dict[str, Any] | None = None
 
-        self.recent_alarms: list[dict[str, Any]] = []
+class AgentGraphState(TypedDict):
+    """
+    LangGraph 执行状态。
 
-        self.sensor_data: list[dict[str, Any]] = []
+    所有字段都使用可序列化的 Python 数据类型。
+    """
 
-        self.maintenance_records: list[dict[str, Any]] = []
+    messages: list[dict[str, Any]]
+    fabops_state: FabOpsGraphState
+    assistant_message: dict[str, Any] | None
+    human_approved: bool | None
+    trace: dict[str, Any]
 
-        self.recent_lots: list[dict[str, Any]] = []
 
-        # =========================
-        # 3. RAG 检索结果
-        # =========================
+def create_initial_fabops_state() -> FabOpsGraphState:
+    """
+    创建初始 FabOps Graph State。
+    """
 
-        self.retrieved_knowledge: list[dict[str, Any]] = []
+    return {
+        "equipment_name": None,
+        "alarm_code": None,
+        "equipment_status": None,
+        "recent_alarms": [],
+        "sensor_data": [],
+        "maintenance_records": [],
+        "recent_lots": [],
+        "retrieved_knowledge": [],
+        "diagnosis": None,
+    }
 
-        # =========================
-        # 4. 最终诊断结果
-        # =========================
 
-        self.diagnosis: dict[str, Any] | None = None
+def update_fabops_state(
+    state: FabOpsGraphState,
+    tool_name: str,
+    result: dict[str, Any],
+) -> None:
+    """
+    将 Tool 查询结果保存到可序列化的 FabOpsGraphState。
+    """
+
+    if tool_name == "get_equipment_status":
+        equipment = result.get("equipment")
+
+        if equipment:
+            state["equipment_status"] = equipment
+            state["equipment_name"] = equipment.get("name")
+
+    elif tool_name == "get_recent_alarms":
+        state["recent_alarms"] = result.get(
+            "alarms",
+            [],
+        )
+
+    elif tool_name == "get_sensor_data":
+        state["sensor_data"] = result.get(
+            "sensor_data",
+            [],
+        )
+
+    elif tool_name == "get_maintenance_records":
+        state["maintenance_records"] = result.get(
+            "maintenance_records",
+            [],
+        )
+
+    elif tool_name == "get_recent_lots":
+        state["recent_lots"] = result.get(
+            "lots",
+            [],
+        )

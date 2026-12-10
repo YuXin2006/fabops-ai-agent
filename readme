@@ -1161,7 +1161,7 @@ A complete "medical record file" run by the Agent at one time.
 *workflow*:
                 run：
 
-python -m backend.test_langgraph_agent
+python -m backend.scripts.run_agent_demo
                 │
                 ↓
              main()
@@ -1243,21 +1243,3 @@ python -m backend.test_langgraph_agent
 
 ## Level 3:
 Now,I want to upgrade the evaluation process that total automation,rather than semi_automation evaluation before.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
