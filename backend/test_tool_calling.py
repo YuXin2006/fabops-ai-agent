@@ -1,6 +1,6 @@
 import json
 
-from backend.app.llm.llm_client import client
+from backend.app.llm.llm_client import MODEL, client
 from backend.app.llm.tools import get_equipment_status
 
 
@@ -37,7 +37,7 @@ def main() -> None:
     # 1. 第一次调用 LLM
     # =========================
     response = client.chat.completions.create(
-        model="deepseek-flash",
+        model=MODEL,
         messages=messages,
         tools=TOOLS,
         tool_choice="auto",
@@ -120,7 +120,7 @@ def main() -> None:
     # 6. 第二次调用 LLM
     # =========================
     final_response = client.chat.completions.create(
-        model="deepseek-flash",
+        model=MODEL,
         messages=messages,
         tools=TOOLS,
         tool_choice="auto",

@@ -1,11 +1,8 @@
 import json
 
 from backend.app.llm.agent_tools import TOOLS
-from backend.app.llm.llm_client import client
+from backend.app.llm.llm_client import MODEL, client
 from backend.app.llm.tool_dispatcher import execute_tool
-
-
-MODEL = "deepseek-flash"
 
 
 def main() -> None:
