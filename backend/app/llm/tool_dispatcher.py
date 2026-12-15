@@ -21,13 +21,64 @@ TOOL_MAP = {
 
 
 def execute_tool(tool_call):
-    name = tool_call.function.name
-    arguments = json.loads(tool_call.function.arguments)
+    function = getattr(tool_call, "function", None)
+
+    name = getattr(function, "name", None)
+
+    raw_arguments = getattr(function, "arguments", None)
+
+    if not isinstance(name, str) or name.strip() == "":
+        return {
+            "success": False,
+            "error": "Malformed tool call: missing function name.",
+        }
 
     print(f"Executing Tool: {name}")
+
+    if isinstance(raw_arguments, dict):
+        arguments = raw_arguments
+
+    else:
+        try:
+            arguments = json.loads(raw_arguments)
+
+        except (json.JSONDecodeError, TypeError) as exc:
+            print("Arguments:", raw_arguments)
+
+            return {
+                "success": False,
+                "error": (
+                    "Invalid tool arguments JSON: "
+                    f"{exc}"
+                ),
+            }
+
+    if not isinstance(arguments, dict):
+        print("Arguments:", arguments)
+
+        return {
+            "success": False,
+            "error": (
+                "Tool arguments must be a JSON object, "
+                f"got {type(arguments).__name__}."
+            ),
+        }
+
     print("Arguments:", arguments)
 
-    function = TOOL_MAP[name]
-    result = function(**arguments)
+    tool_function = TOOL_MAP.get(name)
 
-    return result
+    if tool_function is None:
+        return {
+            "success": False,
+            "error": f"Unknown tool: {name}",
+        }
+
+    try:
+        return tool_function(**arguments)
+
+    except Exception as exc:
+        return {
+            "success": False,
+            "error": str(exc),
+        }
