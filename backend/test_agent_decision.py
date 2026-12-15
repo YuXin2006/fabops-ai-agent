@@ -5,7 +5,7 @@ from backend.app.llm.llm_client import client
 from backend.app.llm.tool_dispatcher import execute_tool
 
 
-MODEL = "deepseek-ai/DeepSeek-V4-Flash"
+MODEL = "deepseek-flash"
 
 
 def main() -> None:

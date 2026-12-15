@@ -37,7 +37,7 @@ def main() -> None:
     # 1. 第一次调用 LLM
     # =========================
     response = client.chat.completions.create(
-        model="deepseek-ai/DeepSeek-V4-Flash",
+        model="deepseek-flash",
         messages=messages,
         tools=TOOLS,
         tool_choice="auto",
@@ -120,7 +120,7 @@ def main() -> None:
     # 6. 第二次调用 LLM
     # =========================
     final_response = client.chat.completions.create(
-        model="deepseek-ai/DeepSeek-V4-Flash",
+        model="deepseek-flash",
         messages=messages,
         tools=TOOLS,
         tool_choice="auto",

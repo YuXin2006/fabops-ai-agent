@@ -1,15 +1,16 @@
-import os
 import json
 
+from backend.app.config import get_settings
 from backend.app.llm.schemas import DiagnosisResult
 
-from dotenv import load_dotenv
 from openai import OpenAI
 
 
-MODEL = "deepseek-ai/DeepSeek-V4-Flash"
+settings = get_settings()
 
-BASE_URL = "https://api.siliconflow.cn/v1"
+MODEL = settings.llm_model
+
+BASE_URL = settings.llm_base_url
 
 
 _client: OpenAI | None = None
@@ -26,9 +27,7 @@ def get_client() -> OpenAI:
     global _client
 
     if _client is None:
-        load_dotenv()
-
-        api_key = os.getenv("DEEPSEEK_API_KEY")
+        api_key = settings.llm_api_key
 
         if not api_key:
             raise RuntimeError(
@@ -37,7 +36,7 @@ def get_client() -> OpenAI:
 
         _client = OpenAI(
             api_key=api_key,
-            base_url=BASE_URL,
+            base_url=settings.llm_base_url,
         )
 
     return _client

@@ -24,5 +24,8 @@ htmlcov/
 # Logs
 *.log
 
+# Knowledge base source code and corpus are tracked.
+# Do not use a blanket "*knowledge/" rule: it also matches
+# backend/knowledge/ and backend/app/knowledge/.
 
-*knowledge/
+*.xlsx

@@ -1,0 +1,366 @@
+{
+  "case_id": "API-ETCH_01-E2034-1c28ff77",
+  "question": "为什么 ETCH_01 最近一直出现 E2034？帮我分析一下。",
+  "equipment_name": "ETCH_01",
+  "alarm_code": "E2034",
+  "tool_calls": [
+    {
+      "name": "get_equipment_status",
+      "arguments": {
+        "equipment_name": "ETCH_01"
+      },
+      "result": {
+        "success": true,
+        "equipment": {
+          "id": 1,
+          "name": "ETCH_01",
+          "type": "ETCH",
+          "status": "RUNNING",
+          "location": "FAB_A"
+        }
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_alarms",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 6,
+        "alarms": [
+          {
+            "id": 1,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T11:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 2,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T09:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 3,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T07:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 6,
+            "alarm_code": "E1051",
+            "message": "RF Power Fluctuation",
+            "timestamp": "2026-09-16T06:13:01.039477",
+            "severity": "MEDIUM"
+          },
+          {
+            "id": 4,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T05:13:01.039477",
+            "severity": "HIGH"
+          },
+          {
+            "id": 5,
+            "alarm_code": "E2034",
+            "message": "Chamber Pressure Abnormal",
+            "timestamp": "2026-09-16T03:13:01.039477",
+            "severity": "HIGH"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_sensor_data",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 10,
+        "sensor_data": [
+          {
+            "id": 10,
+            "timestamp": "2026-09-16T11:13:01.039477",
+            "pressure": 122.5,
+            "temperature": 67.7,
+            "rf_power": 89.2,
+            "pump_current": 12.05
+          },
+          {
+            "id": 9,
+            "timestamp": "2026-09-16T10:13:01.039477",
+            "pressure": 120.0,
+            "temperature": 67.4,
+            "rf_power": 90.4,
+            "pump_current": 11.6
+          },
+          {
+            "id": 8,
+            "timestamp": "2026-09-16T09:13:01.039477",
+            "pressure": 117.5,
+            "temperature": 67.1,
+            "rf_power": 91.6,
+            "pump_current": 11.15
+          },
+          {
+            "id": 7,
+            "timestamp": "2026-09-16T08:13:01.039477",
+            "pressure": 115.0,
+            "temperature": 66.8,
+            "rf_power": 92.8,
+            "pump_current": 10.7
+          },
+          {
+            "id": 6,
+            "timestamp": "2026-09-16T07:13:01.039477",
+            "pressure": 112.5,
+            "temperature": 66.5,
+            "rf_power": 94.0,
+            "pump_current": 10.25
+          },
+          {
+            "id": 5,
+            "timestamp": "2026-09-16T06:13:01.039477",
+            "pressure": 110.0,
+            "temperature": 66.2,
+            "rf_power": 95.2,
+            "pump_current": 9.8
+          },
+          {
+            "id": 4,
+            "timestamp": "2026-09-16T05:13:01.039477",
+            "pressure": 107.5,
+            "temperature": 65.9,
+            "rf_power": 96.4,
+            "pump_current": 9.35
+          },
+          {
+            "id": 3,
+            "timestamp": "2026-09-16T04:13:01.039477",
+            "pressure": 105.0,
+            "temperature": 65.6,
+            "rf_power": 97.6,
+            "pump_current": 8.9
+          },
+          {
+            "id": 2,
+            "timestamp": "2026-09-16T03:13:01.039477",
+            "pressure": 102.5,
+            "temperature": 65.3,
+            "rf_power": 98.8,
+            "pump_current": 8.45
+          },
+          {
+            "id": 1,
+            "timestamp": "2026-09-16T02:13:01.039477",
+            "pressure": 100.0,
+            "temperature": 65.0,
+            "rf_power": 100.0,
+            "pump_current": 8.0
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_maintenance_records",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 5
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 1,
+        "maintenance_records": [
+          {
+            "id": 1,
+            "maintenance_type": "INSPECTION",
+            "description": "Vacuum pump inspection",
+            "timestamp": "2026-06-18T12:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_lots",
+      "arguments": {
+        "equipment_name": "ETCH_01",
+        "limit": 5
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_01",
+        "count": 3,
+        "lots": [
+          {
+            "id": 3,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 47.8,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T08:13:01.039477"
+          },
+          {
+            "id": 2,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 44.2,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T06:13:01.039477"
+          },
+          {
+            "id": 1,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 42.5,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T04:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "search_knowledge_base",
+      "arguments": {
+        "query": "E2034 alarm etch chamber repeated",
+        "equipment_type": "ETCH",
+        "alarm_code": "E2034",
+        "top_k": 5
+      },
+      "result": {
+        "success": true,
+        "query": "E2034 alarm etch chamber repeated",
+        "count": 5,
+        "results": [
+          {
+            "score": 0.6654538,
+            "content": "The equipment repeatedly triggered E2034.\n\nThe chamber pressure showed a gradual increasing trend.\n\nAt the same time, the vacuum pump current also increased.",
+            "source": "case_001_e2034_vacuum_pump.md",
+            "document_type": "cases",
+            "section": "Symptoms",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          },
+          {
+            "score": 0.6368296,
+            "content": "The equipment repeatedly triggered E2034.\n\nThe reported chamber pressure showed abnormal fluctuations.\n\nHowever, the vacuum pump current and other equipment conditions remained normal.",
+            "source": "case_002_e2034_pressure_sensor.md",
+            "document_type": "cases",
+            "section": "Symptoms",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          },
+          {
+            "score": 0.62552726,
+            "content": "Alarm Code: E2034\n\nAlarm Name: Chamber Pressure Abnormal",
+            "source": "case_002_e2034_pressure_sensor.md",
+            "document_type": "cases",
+            "section": "Alarm",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          },
+          {
+            "score": 0.62552726,
+            "content": "Alarm Code: E2034\n\nAlarm Name: Chamber Pressure Abnormal",
+            "source": "case_001_e2034_vacuum_pump.md",
+            "document_type": "cases",
+            "section": "Alarm",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          },
+          {
+            "score": 0.6079329,
+            "content": "When E2034 repeatedly occurs together with increasing\npump current and increasing chamber pressure, vacuum pump\ndegradation should be considered as an important possible\nroot cause.",
+            "source": "case_001_e2034_vacuum_pump.md",
+            "document_type": "cases",
+            "section": "Lesson Learned",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "search_knowledge_base",
+      "arguments": {
+        "query": "vacuum pump degradation chamber pressure rising pump current increasing recommended action",
+        "equipment_type": "ETCH",
+        "top_k": 5
+      },
+      "result": {
+        "success": true,
+        "query": "vacuum pump degradation chamber pressure rising pump current increasing recommended action",
+        "count": 5,
+        "results": [
+          {
+            "score": 0.7427492,
+            "content": "The investigation confirmed that the vacuum pump performance\nhad degraded.\n\nThe degraded pump reduced the chamber's vacuum capability,\nwhich caused the chamber pressure to increase.",
+            "source": "case_001_e2034_vacuum_pump.md",
+            "document_type": "cases",
+            "section": "Root Cause",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          },
+          {
+            "score": 0.71642685,
+            "content": "When E2034 repeatedly occurs together with increasing\npump current and increasing chamber pressure, vacuum pump\ndegradation should be considered as an important possible\nroot cause.",
+            "source": "case_001_e2034_vacuum_pump.md",
+            "document_type": "cases",
+            "section": "Lesson Learned",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          },
+          {
+            "score": 0.6655129,
+            "content": "The equipment repeatedly triggered E2034.\n\nThe chamber pressure showed a gradual increasing trend.\n\nAt the same time, the vacuum pump current also increased.",
+            "source": "case_001_e2034_vacuum_pump.md",
+            "document_type": "cases",
+            "section": "Symptoms",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          },
+          {
+            "score": 0.6644173,
+            "content": "The engineer reviewed:\n\n- Alarm history.\n- Chamber pressure trend.\n- Pump current trend.\n- Recent maintenance records.\n- Vacuum system condition.\n\nThe pressure increase and pump current increase were\nobserved at the same time.",
+            "source": "case_001_e2034_vacuum_pump.md",
+            "document_type": "cases",
+            "section": "Investigation",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          },
+          {
+            "score": 0.61324155,
+            "content": "The engineer reviewed:\n\n- Alarm history.\n- Chamber pressure trend.\n- Pump current trend.\n- Pressure sensor readings.\n- Recent maintenance records.\n\nThe chamber pressure reading appeared abnormal while the vacuum system was operating normally.",
+            "source": "case_002_e2034_pressure_sensor.md",
+            "document_type": "cases",
+            "section": "Investigation",
+            "equipment_type": "ETCH",
+            "alarm_code": "E2034"
+          }
+        ]
+      },
+      "success": true
+    }
+  ],
+  "evidence": {
+    "equipment_status": true,
+    "recent_alarms": true,
+    "sensor_data": true,
+    "maintenance_records": true,
+    "recent_lots": true
+  },
+  "diagnosis": "## 1. Most likely root cause\n\n**Diagnosis (inferred, not confirmed): Vacuum pump performance degradation.**  \nThe degraded pump is reducing chamber vacuum capability, causing chamber pressure to rise, repeated **E2034 Chamber Pressure Abnormal** alarms, increased pump current, and longer process cycle times.\n\nConfidence: **moderate-to-high** based on the available trend and retrieved case knowledge, but not confirmed without pump diagnostics and independent pressure verification.\n\n## 2. Supporting evidence\n\n**Observed facts:**\n- **E2034 HIGH** repeated at approximately 03:13, 05:13, 07:13, 09:13, and 11:13.\n- Chamber pressure increased monotonically from **100.0 at 02:13 to 122.5 at 11:13**.\n- Pump current increased monotonically from **8.0 to 12.05** over the same period.\n- Temperature increased mildly from **65.0 to 67.7**.\n- RF power decreased from **100.0 to 89.2**, with one **E1051 RF Power Fluctuation** alarm at 06:13.\n- Recent lot cycle time increased: **42.5 → 44.2 → 47.8**.\n- Maintenance records show only a **vacuum pump inspection on 2026-06-18**; no recent repair is recorded.\n- Retrieved case knowledge states that repeated E2034 with increasing chamber pressure and increasing pump current should make vacuum pump degradation an important possible root cause.\n\n**Diagnosis:**\n- The simultaneous rise in pressure and pump current is consistent with reduced vacuum pump capability.\n- Increasing cycle time is also consistent with degraded vacuum/process performance, though it is not specific.\n- A pressure-sensor fault remains possible, but the rising pump current and cycle time make a pure sensor issue less likely than pump degradation.\n\n## 3. Recommended actions\n\nNo high-risk action should be executed without approval and site SOP.\n\n- Escalate to maintenance/process owner and review whether continued operation is acceptable given repeated HIGH alarms.\n- Verify chamber pressure with an **independent gauge** or sensor calibration check to rule out pressure-sensor drift/fault.\n- Review vacuum pump controller diagnostics, pump runtime, and trend data; inspect foreline/exhaust, throttle valve, and vacuum system for leaks or restriction per approved procedure.\n- Check RF subsystem: reflected power, RF match, generator output, and cabling to evaluate the E1051 alarm and declining RF power trend.\n- Review the June vacuum pump inspection findings and determine whether pump service/overhaul/replacement is required.\n- If pump degradation is confirmed, schedule maintenance with approval, then re-qualify the chamber/process and monitor pressure, pump current, RF power, and cycle time.\n\n## 4. Uncertainty or missing evidence\n\n- No independent pressure measurement or sensor calibration data.\n- No pump vibration, pump temperature, exhaust pressure, leak-rate, or controller diagnostic data.\n- No alarm thresholds or equipment specification limits provided.\n- No RF reflected-power or match data to determine whether E1051 is separate or secondary.\n- No detailed maintenance findings from the June inspection.\n- No historical baseline before 02:13, so the longer-term trend is unknown.\n- Cannot definitively distinguish vacuum pump degradation from pressure-sensor fault, vacuum leak, throttle-valve issue, or RF/process interaction with the available data.",
+  "human_approved": true
+}
