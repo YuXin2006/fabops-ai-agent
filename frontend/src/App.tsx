@@ -30,6 +30,79 @@ type WorkOrder = {
   created_at: string
 }
 
+type DiagnosisResponse = {
+  thread_id: string
+  diagnosis?: {
+    content?: string
+  }
+}
+
+type ApprovalResponse = {
+  human_approved: boolean | null
+}
+
+const REQUEST_TIMEOUT_MS = 15000
+const APPROVAL_TIMEOUT_MS = 60000
+const DIAGNOSIS_TIMEOUT_MS = 180000
+
+async function readErrorDetail(
+  response: Response,
+  fallback: string,
+): Promise<string> {
+  try {
+    const body = await response.json()
+    const detail = body?.detail
+
+    if (typeof detail === 'string') {
+      return detail
+    }
+
+    if (detail && typeof detail === 'object') {
+      if (typeof detail.message === 'string') {
+        return typeof detail.trace_path === 'string'
+          ? `${detail.message} (trace: ${detail.trace_path})`
+          : detail.message
+      }
+    }
+  } catch {
+    // Body was not JSON; fall back to a status-based message.
+  }
+
+  return `${fallback} (HTTP ${response.status})`
+}
+
+async function fetchJson<T>(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<T> {
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+
+  try {
+    const response = await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    })
+
+    if (!response.ok) {
+      throw new Error(await readErrorDetail(response, 'Request failed'))
+    }
+
+    return (await response.json()) as T
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error(
+        `Request timed out after ${Math.round(timeoutMs / 1000)}s`,
+      )
+    }
+
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 function App() {
   const [equipment, setEquipment] = useState<Equipment[]>([])
   const [alarms, setAlarms] = useState<Alarm[]>([])
@@ -48,15 +121,8 @@ function App() {
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([])
   const [workOrderError, setWorkOrderError] = useState('')
   useEffect(() => {
-    fetch('http://127.0.0.1:8000/equipment')
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Failed to fetch equipment data')
-        }
-
-        return response.json()
-      })
-      .then((data: Equipment[]) => {
+    fetchJson<Equipment[]>('http://127.0.0.1:8000/equipment')
+      .then((data) => {
         setEquipment(data)
       })
       .catch((err: Error) => {
@@ -67,15 +133,8 @@ function App() {
       })
   }, [])
   useEffect(() => {
-    fetch('http://127.0.0.1:8000/maintenance/work-orders')
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Failed to fetch work order data')
-        }
-
-        return response.json()
-      })
-      .then((data: WorkOrder[]) => {
+    fetchJson<WorkOrder[]>('http://127.0.0.1:8000/maintenance/work-orders')
+      .then((data) => {
         setWorkOrders(data)
       })
       .catch((err: Error) => {
@@ -88,15 +147,8 @@ function App() {
     setAlarmError('')
     setAlarmLoading(true)
 
-    fetch(`http://127.0.0.1:8000/alarms/${item.id}`)
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Failed to fetch alarm data')
-        }
-
-        return response.json()
-      })
-      .then((data: Alarm[]) => {
+    fetchJson<Alarm[]>(`http://127.0.0.1:8000/alarms/${item.id}`)
+      .then((data) => {
         setAlarms(data)
       })
       .catch((err: Error) => {
@@ -121,23 +173,20 @@ function App() {
     setDiagnosisError('')
     setDiagnosisLoading(true)
 
-    fetch('http://127.0.0.1:8000/agent/diagnose', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+    fetchJson<DiagnosisResponse>(
+      'http://127.0.0.1:8000/agent/diagnose',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          equipment_name: selectedEquipment.name,
+          alarm_code: alarms[0]?.alarm_code ?? '',
+        }),
       },
-      body: JSON.stringify({
-        equipment_name: selectedEquipment.name,
-        alarm_code: alarms[0]?.alarm_code ?? '',
-      }),
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Failed to run diagnosis')
-        }
-
-        return response.json()
-      })
+      DIAGNOSIS_TIMEOUT_MS,
+    )
       .then((data) => {
         setDiagnosis(data.diagnosis?.content ?? '')
         setThreadId(data.thread_id ?? '')
@@ -159,39 +208,35 @@ function App() {
     setApprovalLoading(true)
     setDiagnosisError('')
 
-    fetch('http://127.0.0.1:8000/agent/approve', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
+    fetchJson<ApprovalResponse>(
+      'http://127.0.0.1:8000/agent/approve',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          thread_id: threadId,
+          approved,
+        }),
       },
-      body: JSON.stringify({
-        thread_id: threadId,
-        approved,
-      }),
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error('Failed to submit approval')
-        }
-
-        return response.json()
-      })
+      APPROVAL_TIMEOUT_MS,
+    )
       .then((data) => {
         setApprovalResult(
           data.human_approved
             ? 'Agent recommendation approved.'
             : 'Agent recommendation rejected.',
         )
-        fetch('http://127.0.0.1:8000/maintenance/work-orders')
-          .then((response) => {
-            if (!response.ok) {
-              throw new Error('Failed to refresh work order data')
-            }
 
-            return response.json()
+        fetchJson<WorkOrder[]>(
+          'http://127.0.0.1:8000/maintenance/work-orders',
+        )
+          .then((orders) => {
+            setWorkOrders(orders)
           })
-          .then((data: WorkOrder[]) => {
-            setWorkOrders(data)
+          .catch((err: Error) => {
+            setWorkOrderError(err.message)
           })
       })
       .catch((err: Error) => {

@@ -4,6 +4,7 @@ from typing import Any
 
 from fastapi import HTTPException
 from langgraph.types import Command
+from openai import APIConnectionError, APITimeoutError
 from sqlalchemy import select
 
 from backend.app.agent.graph import build_graph
@@ -31,6 +32,36 @@ def get_graph() -> Any:
         _graph = build_graph()
 
     return _graph
+
+
+def _recover_trace(
+    config: dict[str, Any],
+    fallback: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Graph 执行失败时取回最后一次 Checkpoint 中的 Trace。
+
+    Checkpoint 由每个节点执行后写入，
+    因此能保留失败前已经采集到的 Tool 结果。
+    取不到时退回初始 Trace，保证失败样本仍然落盘。
+    """
+
+    try:
+        snapshot = get_graph().get_state(
+            config
+        )
+
+    except Exception:
+        return fallback
+
+    values = snapshot.values or {}
+
+    recovered = values.get("trace")
+
+    if not isinstance(recovered, dict):
+        return fallback
+
+    return recovered
 
 
 def run_diagnosis(
@@ -91,10 +122,38 @@ def run_diagnosis(
         }
     }
 
-    result = get_graph().invoke(
-        initial_state,
-        config,
-    )
+    try:
+        result = get_graph().invoke(
+            initial_state,
+            config,
+        )
+
+    except (APITimeoutError, APIConnectionError) as exc:
+        failed_trace = _recover_trace(
+            config,
+            trace,
+        )
+
+        failed_trace["failure"] = {
+            "type": type(exc).__name__,
+            "message": str(exc),
+        }
+
+        trace_path = save_trace(
+            failed_trace
+        )
+
+        raise HTTPException(
+            status_code=504,
+            detail={
+                "message": (
+                    "LLM upstream timed out or "
+                    "was unreachable."
+                ),
+                "case_id": case_id,
+                "trace_path": str(trace_path),
+            },
+        ) from exc
 
     final_state = result["fabops_state"]
     final_trace = result["trace"]

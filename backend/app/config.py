@@ -32,16 +32,52 @@ def _read(name: str, default: str) -> str:
     return value.strip()
 
 
-def _read_int(name: str, default: int) -> int:
+def _read_int(
+    name: str,
+    default: int,
+    *,
+    minimum: int | None = None,
+) -> int:
     raw = _read(name, str(default))
 
     try:
-        return int(raw)
+        value = int(raw)
 
     except ValueError as exc:
         raise ValueError(
             f"{name} must be an integer, got {raw!r}."
         ) from exc
+
+    if minimum is not None and value < minimum:
+        raise ValueError(
+            f"{name} must be >= {minimum}, got {value}."
+        )
+
+    return value
+
+
+def _read_float(
+    name: str,
+    default: float,
+    *,
+    minimum: float | None = None,
+) -> float:
+    raw = _read(name, str(default))
+
+    try:
+        value = float(raw)
+
+    except ValueError as exc:
+        raise ValueError(
+            f"{name} must be a number, got {raw!r}."
+        ) from exc
+
+    if minimum is not None and value < minimum:
+        raise ValueError(
+            f"{name} must be >= {minimum}, got {value}."
+        )
+
+    return value
 
 
 @dataclass(frozen=True)
@@ -59,6 +95,8 @@ class Settings:
     llm_api_key: str | None
     llm_model: str
     llm_base_url: str
+    llm_timeout: float
+    llm_max_retries: int
 
     qdrant_url: str
     qdrant_collection: str
@@ -104,6 +142,16 @@ def get_settings() -> Settings:
             llm_base_url=_read(
                 "LLM_BASE_URL",
                 "https://api.deepseek.com",
+            ),
+            llm_timeout=_read_float(
+                "LLM_TIMEOUT",
+                60.0,
+                minimum=1.0,
+            ),
+            llm_max_retries=_read_int(
+                "LLM_MAX_RETRIES",
+                2,
+                minimum=0,
             ),
             qdrant_url=_read(
                 "QDRANT_URL",
