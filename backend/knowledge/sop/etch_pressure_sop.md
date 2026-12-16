@@ -2,6 +2,8 @@
 
 ## 1. Alarm
 
+Equipment Type: ALL
+
 Alarm Code: E2034
 
 Alarm Name: Chamber Pressure Abnormal

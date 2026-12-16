@@ -2,6 +2,10 @@
 
 ## 1. Overview
 
+Equipment Type: ALL
+
+Alarm Code: NONE
+
 The vacuum pump is an important component of the ETCH
 equipment vacuum system.
 

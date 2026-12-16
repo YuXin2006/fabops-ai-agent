@@ -154,6 +154,9 @@ def retrieve(
                 "document_type"
             ),
             "section": result.payload.get("section"),
+            "title_path": result.payload.get(
+                "title_path"
+            ),
             "equipment_type": result.payload.get(
                 "equipment_type"
             ),
