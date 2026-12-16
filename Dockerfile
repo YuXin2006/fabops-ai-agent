@@ -5,6 +5,8 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu "torch==2.6.0"
+
 COPY requirements-docker.txt .
 
 RUN pip install --no-cache-dir -r requirements-docker.txt

@@ -1,3 +1,4 @@
+import threading
 from typing import Any
 
 from backend.app.config import get_settings
@@ -11,7 +12,9 @@ EMBEDDING_MODEL_NAME = settings.embedding_model
 
 
 _embedding_model: Any = None
+_embedding_model_lock = threading.Lock()
 _qdrant_client: Any = None
+_qdrant_client_lock = threading.Lock()
 
 
 def get_embedding_model() -> Any:
@@ -19,23 +22,26 @@ def get_embedding_model() -> Any:
     返回进程内共享的 Embedding Model。
 
     惰性加载，避免 import 阶段就加载大模型。
+    加载需要数秒到数十秒，因此用锁保证并发首次调用只加载一次。
     """
 
     global _embedding_model
 
     if _embedding_model is None:
-        from sentence_transformers import SentenceTransformer
+        with _embedding_model_lock:
+            if _embedding_model is None:
+                from sentence_transformers import SentenceTransformer
 
-        try:
-            _embedding_model = SentenceTransformer(
-                EMBEDDING_MODEL_NAME,
-                local_files_only=True,
-            )
+                try:
+                    _embedding_model = SentenceTransformer(
+                        EMBEDDING_MODEL_NAME,
+                        local_files_only=True,
+                    )
 
-        except Exception:
-            _embedding_model = SentenceTransformer(
-                EMBEDDING_MODEL_NAME
-            )
+                except Exception:
+                    _embedding_model = SentenceTransformer(
+                        EMBEDDING_MODEL_NAME
+                    )
 
     return _embedding_model
 
@@ -50,12 +56,14 @@ def get_qdrant_client() -> Any:
     global _qdrant_client
 
     if _qdrant_client is None:
-        from qdrant_client import QdrantClient
+        with _qdrant_client_lock:
+            if _qdrant_client is None:
+                from qdrant_client import QdrantClient
 
-        _qdrant_client = QdrantClient(
-            url=settings.qdrant_url,
-            trust_env=False,
-        )
+                _qdrant_client = QdrantClient(
+                    url=settings.qdrant_url,
+                    trust_env=False,
+                )
 
     return _qdrant_client
 
@@ -76,7 +84,9 @@ def retrieve(
     from qdrant_client.models import (
         FieldCondition,
         Filter,
+        IsEmptyCondition,
         MatchValue,
+        PayloadField,
     )
 
     query_vector = get_embedding_model().encode(
@@ -88,19 +98,37 @@ def retrieve(
 
     if equipment_type:
         conditions.append(
-            FieldCondition(
-                key="equipment_type",
-                match=MatchValue(
-                    value=equipment_type
-                ),
+            Filter(
+                should=[
+                    FieldCondition(
+                        key="equipment_type",
+                        match=MatchValue(
+                            value=equipment_type
+                        ),
+                    ),
+                    IsEmptyCondition(
+                        is_empty=PayloadField(
+                            key="equipment_type"
+                        )
+                    ),
+                ]
             )
         )
 
     if alarm_code:
         conditions.append(
-            FieldCondition(
-                key="alarm_code",
-                match=MatchValue(value=alarm_code),
+            Filter(
+                should=[
+                    FieldCondition(
+                        key="alarm_code",
+                        match=MatchValue(value=alarm_code),
+                    ),
+                    IsEmptyCondition(
+                        is_empty=PayloadField(
+                            key="alarm_code"
+                        )
+                    ),
+                ]
             )
         )
 
