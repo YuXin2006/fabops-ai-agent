@@ -29,3 +29,4 @@ htmlcov/
 # backend/knowledge/ and backend/app/knowledge/.
 
 *.xlsx
+*.md

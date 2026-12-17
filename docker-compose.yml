@@ -28,7 +28,7 @@ services:
     container_name: fabops-backend
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "8100:8000"
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -47,6 +47,7 @@ services:
       TRANSFORMERS_OFFLINE: "1"
     volumes:
       - ${HF_CACHE_PATH:-C:/Users/YuXin/.cache/huggingface}:/root/.cache/huggingface
+      - ./backend:/app/backend
     depends_on:
       - postgres
       - qdrant

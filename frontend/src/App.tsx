@@ -45,6 +45,8 @@ const REQUEST_TIMEOUT_MS = 15000
 const APPROVAL_TIMEOUT_MS = 60000
 const DIAGNOSIS_TIMEOUT_MS = 180000
 
+const API_BASE = 'http://127.0.0.1:8100'
+
 async function readErrorDetail(
   response: Response,
   fallback: string,
@@ -121,7 +123,7 @@ function App() {
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([])
   const [workOrderError, setWorkOrderError] = useState('')
   useEffect(() => {
-    fetchJson<Equipment[]>('http://127.0.0.1:8000/equipment')
+    fetchJson<Equipment[]>(`${API_BASE}/equipment`)
       .then((data) => {
         setEquipment(data)
       })
@@ -133,7 +135,7 @@ function App() {
       })
   }, [])
   useEffect(() => {
-    fetchJson<WorkOrder[]>('http://127.0.0.1:8000/maintenance/work-orders')
+    fetchJson<WorkOrder[]>(`${API_BASE}/maintenance/work-orders`)
       .then((data) => {
         setWorkOrders(data)
       })
@@ -147,7 +149,7 @@ function App() {
     setAlarmError('')
     setAlarmLoading(true)
 
-    fetchJson<Alarm[]>(`http://127.0.0.1:8000/alarms/${item.id}`)
+    fetchJson<Alarm[]>(`${API_BASE}/alarms/${item.id}`)
       .then((data) => {
         setAlarms(data)
       })
@@ -174,7 +176,7 @@ function App() {
     setDiagnosisLoading(true)
 
     fetchJson<DiagnosisResponse>(
-      'http://127.0.0.1:8000/agent/diagnose',
+      `${API_BASE}/agent/diagnose`,
       {
         method: 'POST',
         headers: {
@@ -209,7 +211,7 @@ function App() {
     setDiagnosisError('')
 
     fetchJson<ApprovalResponse>(
-      'http://127.0.0.1:8000/agent/approve',
+      `${API_BASE}/agent/approve`,
       {
         method: 'POST',
         headers: {
@@ -230,7 +232,7 @@ function App() {
         )
 
         fetchJson<WorkOrder[]>(
-          'http://127.0.0.1:8000/maintenance/work-orders',
+          `${API_BASE}/maintenance/work-orders`,
         )
           .then((orders) => {
             setWorkOrders(orders)
