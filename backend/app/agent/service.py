@@ -8,7 +8,10 @@ from openai import APIConnectionError, APITimeoutError
 from sqlalchemy import select
 
 from backend.app.agent.graph import build_graph
-from backend.app.agent.prompts import SYSTEM_PROMPT
+from backend.app.agent.prompts import (
+    SYSTEM_PROMPT,
+    build_agent_user_message,
+)
 from backend.app.agent.state import create_initial_fabops_state
 from backend.app.database import SessionLocal
 from backend.app.models import Equipment, MaintenanceWorkOrder
@@ -65,27 +68,45 @@ def _recover_trace(
 
 
 def run_diagnosis(
-    equipment_name: str,
-    alarm_code: str,
+    equipment_name: str | None = None,
+    alarm_code: str | None = None,
+    question: str | None = None,
+    case_prefix: str = "API",
 ) -> dict[str, Any]:
     """
     启动 FabOps LangGraph Agent，
     获取设备故障诊断结果并且等待人工审批。
+
+    允许不指定设备与告警码：
+    此时必须由调用方提供 question，
+    Agent 只依据知识库给出诊断。
     """
 
     case_id = (
-        f"API-{equipment_name}-"
-        f"{alarm_code}-"
+        f"{case_prefix}-"
+        f"{equipment_name or 'UNSCOPED'}-"
+        f"{alarm_code or 'NO_ALARM'}-"
         f"{uuid.uuid4().hex[:8]}"
     )
 
     thread_id = f"api-{uuid.uuid4().hex}"
 
-    question = (
-        f"为什么 {equipment_name} "
-        f"最近一直出现 {alarm_code}？"
-        "帮我分析一下。"
-    )
+    if question is None or not question.strip():
+        if equipment_name and alarm_code:
+            question = (
+                f"为什么 {equipment_name} "
+                f"最近一直出现 {alarm_code}？"
+                "帮我分析一下。"
+            )
+
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "question is required when no "
+                    "equipment and alarm code are given."
+                ),
+            )
 
     trace = create_initial_trace(
         case_id=case_id,
@@ -103,13 +124,18 @@ def run_diagnosis(
             },
             {
                 "role": "user",
-                "content": question,
+                "content": build_agent_user_message(
+                    equipment_name=equipment_name,
+                    alarm_code=alarm_code,
+                    question=question,
+                ),
             },
         ],
         "fabops_state": {
             **create_initial_fabops_state(),
             "equipment_name": equipment_name,
             "alarm_code": alarm_code,
+            "question": question,
         },
         "assistant_message": None,
         "human_approved": None,
@@ -283,7 +309,11 @@ def resume_approval(
 
     work_order_no = None
 
-    if approved:
+    if (
+        approved
+        and final_state["equipment_name"]
+        and final_state["alarm_code"]
+    ):
         work_order_no = create_work_order(
             equipment_name=final_state["equipment_name"],
             alarm_code=final_state["alarm_code"],

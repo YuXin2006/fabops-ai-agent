@@ -30,7 +30,8 @@ def diagnosis_node(
     trace = state["trace"]
 
     diagnosis_prompt = build_diagnosis_prompt(
-        fabops_state
+        fabops_state,
+        fabops_state.get("question"),
     )
 
     response = get_client().chat.completions.create(

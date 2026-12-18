@@ -11,6 +11,7 @@ class FabOpsGraphState(TypedDict):
 
     equipment_name: str | None
     alarm_code: str | None
+    question: str | None
 
     equipment_status: dict[str, Any] | None
     recent_alarms: list[dict[str, Any]]
@@ -44,6 +45,7 @@ def create_initial_fabops_state() -> FabOpsGraphState:
     return {
         "equipment_name": None,
         "alarm_code": None,
+        "question": None,
         "equipment_status": None,
         "recent_alarms": [],
         "sensor_data": [],

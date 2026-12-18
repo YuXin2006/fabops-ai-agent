@@ -115,6 +115,8 @@ function App() {
   const [error, setError] = useState('')
   const [alarmError, setAlarmError] = useState('')
   const [diagnosis, setDiagnosis] = useState('')
+  const [question, setQuestion] = useState('')
+  const [selectedAlarmCode, setSelectedAlarmCode] = useState('')
   const [diagnosisLoading, setDiagnosisLoading] = useState(false)
   const [diagnosisError, setDiagnosisError] = useState('')
   const [threadId, setThreadId] = useState('')
@@ -148,10 +150,12 @@ function App() {
     setAlarms([])
     setAlarmError('')
     setAlarmLoading(true)
+    setSelectedAlarmCode('')
 
     fetchJson<Alarm[]>(`${API_BASE}/alarms/${item.id}`)
       .then((data) => {
         setAlarms(data)
+        setSelectedAlarmCode(data[0]?.alarm_code ?? '')
       })
       .catch((err: Error) => {
         setAlarmError(err.message)
@@ -165,9 +169,10 @@ function App() {
     setSelectedEquipment(null)
     setAlarms([])
     setAlarmError('')
+    setSelectedAlarmCode('')
   }
   const handleDiagnosis = () => {
-    if (!selectedEquipment) {
+    if (!selectedEquipment || !selectedAlarmCode) {
       return
     }
 
@@ -184,7 +189,8 @@ function App() {
         },
         body: JSON.stringify({
           equipment_name: selectedEquipment.name,
-          alarm_code: alarms[0]?.alarm_code ?? '',
+          alarm_code: selectedAlarmCode,
+          ...(question.trim() ? { question: question.trim() } : {}),
         }),
       },
       DIAGNOSIS_TIMEOUT_MS,
@@ -248,6 +254,10 @@ function App() {
         setApprovalLoading(false)
       })
   }
+
+  const alarmCodeOptions = Array.from(
+    new Map(alarms.map((alarm) => [alarm.alarm_code, alarm])).values(),
+  )
 
   return (
     <main className="dashboard">
@@ -477,11 +487,39 @@ function App() {
                 Analyze the current alarm with the FabOps Agent.
               </p>
             </div>
+            <label className="question-field">
+              <span>Alarm code</span>
+              <select
+                className="alarm-select"
+                value={selectedAlarmCode}
+                onChange={(event) => setSelectedAlarmCode(event.target.value)}
+                disabled={alarmCodeOptions.length === 0}
+              >
+                {alarmCodeOptions.length === 0 && (
+                  <option value="">No alarms available</option>
+                )}
+                {alarmCodeOptions.map((alarm) => (
+                  <option key={alarm.alarm_code} value={alarm.alarm_code}>
+                    {alarm.alarm_code} — {alarm.message}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="question-field">
+              <span>Your question (optional)</span>
+              <textarea
+                className="question-input"
+                value={question}
+                onChange={(event) => setQuestion(event.target.value)}
+                rows={3}
+                placeholder="e.g. Is this the same root cause as last week, and should I check the pump or the sensor first?"
+              />
+            </label>
             <button
               type="button"
               className="diagnosis-button"
               onClick={handleDiagnosis}
-              disabled={diagnosisLoading || alarms.length === 0}
+              disabled={diagnosisLoading || !selectedAlarmCode}
             >
               {diagnosisLoading
                 ? 'Analyzing...'
