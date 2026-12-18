@@ -45,7 +45,7 @@ const REQUEST_TIMEOUT_MS = 15000
 const APPROVAL_TIMEOUT_MS = 60000
 const DIAGNOSIS_TIMEOUT_MS = 180000
 
-const API_BASE = 'http://127.0.0.1:8100'
+const API_BASE = ''
 
 async function readErrorDetail(
   response: Response,

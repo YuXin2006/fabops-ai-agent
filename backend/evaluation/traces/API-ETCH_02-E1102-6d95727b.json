@@ -1,0 +1,256 @@
+{
+  "case_id": "API-ETCH_02-E1102-6d95727b",
+  "question": "为什么 ETCH_02 最近一直出现 E1102？帮我分析一下。",
+  "equipment_name": "ETCH_02",
+  "alarm_code": "E1102",
+  "tool_calls": [
+    {
+      "name": "get_equipment_status",
+      "arguments": {
+        "equipment_name": "ETCH_02"
+      },
+      "result": {
+        "success": true,
+        "equipment": {
+          "id": 2,
+          "name": "ETCH_02",
+          "type": "ETCH",
+          "status": "RUNNING",
+          "location": "FAB_A"
+        }
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_alarms",
+      "arguments": {
+        "equipment_name": "ETCH_02",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_02",
+        "count": 1,
+        "alarms": [
+          {
+            "id": 7,
+            "alarm_code": "E1102",
+            "message": "Gas Flow Warning",
+            "timestamp": "2026-09-16T08:13:01.039477",
+            "severity": "MEDIUM"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_sensor_data",
+      "arguments": {
+        "equipment_name": "ETCH_02",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_02",
+        "count": 1,
+        "sensor_data": [
+          {
+            "id": 11,
+            "timestamp": "2026-09-16T10:13:01.039477",
+            "pressure": 100.5,
+            "temperature": 65.2,
+            "rf_power": 99.0,
+            "pump_current": 7.8
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "search_knowledge_base",
+      "arguments": {
+        "query": "E1102 alarm repeated occurrence",
+        "equipment_type": "ETCH",
+        "alarm_code": "E1102",
+        "top_k": 5
+      },
+      "result": {
+        "success": true,
+        "query": "E1102 alarm repeated occurrence",
+        "count": 5,
+        "results": [
+          {
+            "score": 0.6385223,
+            "content": "A single occurrence should be recorded and\nmonitored.\n\nThe same alarm code occurring repeatedly within\na short period indicates a persistent problem\nand should be treated as an active investigation.",
+            "source": "alarm_triage_sop.md",
+            "document_type": "sop",
+            "section": "4. Repeat Alarm Handling",
+            "title_path": "Alarm Triage and Escalation SOP > 4. Repeat Alarm Handling",
+            "equipment_type": null,
+            "alarm_code": null
+          },
+          {
+            "score": 0.6077844,
+            "content": "Alarm Code: E1102\n\nAlarm Name: Gas Flow Warning",
+            "source": "case_004_e1102_gas_flow_drift.md",
+            "document_type": "cases",
+            "section": "Alarm",
+            "title_path": "Historical Case 004 - E1102 Gas Flow Warning > Alarm",
+            "equipment_type": "ETCH",
+            "alarm_code": "E1102"
+          },
+          {
+            "score": 0.5930298,
+            "content": "Equipment Type: ETCH\n\nAlarm Code: E1102\n\nAlarm Name: Gas Flow Warning\n\nE1102 indicates that the gas flow delivered to\nthe chamber has deviated from the process target.",
+            "source": "gas_flow_warning_sop.md",
+            "document_type": "sop",
+            "section": "1. Alarm",
+            "title_path": "ETCH Gas Flow Warning SOP > 1. Alarm",
+            "equipment_type": "ETCH",
+            "alarm_code": "E1102"
+          },
+          {
+            "score": 0.5543045,
+            "content": "The engineer should escalate to the shift\nsupervisor when:\n\n- A HIGH severity alarm repeats.\n- The root cause cannot be confirmed with the\n  available evidence.\n- The recommended action may affect production.",
+            "source": "alarm_triage_sop.md",
+            "document_type": "sop",
+            "section": "5. Escalation",
+            "title_path": "Alarm Triage and Escalation SOP > 5. Escalation",
+            "equipment_type": null,
+            "alarm_code": null
+          },
+          {
+            "score": 0.5520382,
+            "content": "When E1102 occurs, the engineer should first check:\n\n1. Current gas flow readings.\n2. Recent gas flow trend.\n3. Chamber pressure trend.\n4. Vacuum pump current.\n5. Gas supply pressure.\n6. Mass flow controller status.\n7. Recent maintenance history.",
+            "source": "gas_flow_warning_sop.md",
+            "document_type": "sop",
+            "section": "2. Initial Checks",
+            "title_path": "ETCH Gas Flow Warning SOP > 2. Initial Checks",
+            "equipment_type": "ETCH",
+            "alarm_code": "E1102"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "search_knowledge_base",
+      "arguments": {
+        "query": "E1102 gas flow drift root cause maintenance MFC replacement",
+        "equipment_type": "ETCH",
+        "alarm_code": "E1102",
+        "top_k": 5
+      },
+      "result": {
+        "success": true,
+        "query": "E1102 gas flow drift root cause maintenance MFC replacement",
+        "count": 5,
+        "results": [
+          {
+            "score": 0.68269014,
+            "content": "The investigation confirmed that the mass flow\ncontroller had drifted.\n\nA gas line connector disturbed during the chamber\ncleaning was also not fully seated.\n\nThe drift caused the delivered gas flow to differ\nfrom the process target and triggered E1102.",
+            "source": "case_004_e1102_gas_flow_drift.md",
+            "document_type": "cases",
+            "section": "Root Cause",
+            "title_path": "Historical Case 004 - E1102 Gas Flow Warning > Root Cause",
+            "equipment_type": "ETCH",
+            "alarm_code": "E1102"
+          },
+          {
+            "score": 0.6671523,
+            "content": "If MFC drift is confirmed, the engineer should\nfollow the approved maintenance procedure.\n\nPossible actions include:\n\n- Perform flow calibration with a reference\n  flow meter.\n- Check the gas line connector seating.\n- Verify the gas supply pressure.\n- Replace the controller if calibration cannot\n  restore the flow accuracy.",
+            "source": "mass_flow_controller_maintenance.md",
+            "document_type": "maintenance",
+            "section": "4. Recommended Maintenance",
+            "title_path": "Mass Flow Controller Maintenance Guide > 4. Recommended Maintenance",
+            "equipment_type": null,
+            "alarm_code": null
+          },
+          {
+            "score": 0.66284746,
+            "content": "Possible symptoms include:\n\n- Reported gas flow deviates from the process\n  target.\n- E1102 Gas Flow Warning occurs repeatedly.\n- Chamber pressure fluctuates with the gas flow\n  deviation.\n- Film thickness or process result deviates.\n- Gas flow response becomes slower.",
+            "source": "mass_flow_controller_maintenance.md",
+            "document_type": "maintenance",
+            "section": "2. Typical Symptoms of MFC Drift",
+            "title_path": "Mass Flow Controller Maintenance Guide > 2. Typical Symptoms of MFC Drift",
+            "equipment_type": null,
+            "alarm_code": null
+          },
+          {
+            "score": 0.64652836,
+            "content": "When E1102 occurs shortly after chamber cleaning,\nthe gas line connection and mass flow controller\ncalibration should be checked first.\n\nChamber pressure fluctuation that follows the\ngas flow deviation supports a gas delivery\nroot cause rather than a vacuum problem.",
+            "source": "case_004_e1102_gas_flow_drift.md",
+            "document_type": "cases",
+            "section": "Lesson Learned",
+            "title_path": "Historical Case 004 - E1102 Gas Flow Warning > Lesson Learned",
+            "equipment_type": "ETCH",
+            "alarm_code": "E1102"
+          },
+          {
+            "score": 0.61383,
+            "content": "When MFC drift is suspected, the engineer should\ncheck:\n\n1. Gas flow reading against the process target.\n2. Gas flow response time.\n3. Gas supply pressure.\n4. Gas line connection condition.\n5. Recent calibration records.",
+            "source": "mass_flow_controller_maintenance.md",
+            "document_type": "maintenance",
+            "section": "3. Diagnostic Checks",
+            "title_path": "Mass Flow Controller Maintenance Guide > 3. Diagnostic Checks",
+            "equipment_type": null,
+            "alarm_code": null
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_maintenance_records",
+      "arguments": {
+        "equipment_name": "ETCH_02",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_02",
+        "count": 1,
+        "maintenance_records": [
+          {
+            "id": 2,
+            "maintenance_type": "CLEANING",
+            "description": "Chamber cleaning",
+            "timestamp": "2026-08-27T12:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    },
+    {
+      "name": "get_recent_lots",
+      "arguments": {
+        "equipment_name": "ETCH_02",
+        "limit": 10
+      },
+      "result": {
+        "success": true,
+        "equipment": "ETCH_02",
+        "count": 1,
+        "lots": [
+          {
+            "id": 4,
+            "process": "ETCH_PROCESS_A",
+            "cycle_time": 41.8,
+            "status": "COMPLETED",
+            "timestamp": "2026-09-16T07:13:01.039477"
+          }
+        ]
+      },
+      "success": true
+    }
+  ],
+  "evidence": {
+    "equipment_status": true,
+    "recent_alarms": true,
+    "sensor_data": true,
+    "maintenance_records": true,
+    "recent_lots": true
+  },
+  "diagnosis": "## 1. Most likely root cause\n\n**Diagnosis (not confirmed):** A **gas delivery problem**, most likely **mass flow controller (MFC) drift** causing delivered gas flow to deviate from the process target and trigger **E1102 Gas Flow Warning**. A **gas line connector not fully seated/disturbed during chamber cleaning** is a plausible contributing or alternative cause because the retrieved historical case involved both MFC drift and a disturbed gas-line connector.\n\nHowever, the cleaning record is dated **2026-08-27**, about **19 days 20 hours before** the E1102 alarm on **2026-09-16**, so the “shortly after cleaning” condition in the knowledge is **not clearly met**.\n\n## 2. Supporting evidence\n\n**Observed facts:**\n- ETCH_02 is an **ETCH** tool in FAB_A and is currently **RUNNING**.\n- Alarm **E1102 “Gas Flow Warning”**, severity **MEDIUM**, occurred at **2026-09-16T08:13:01**.\n- Maintenance record shows **chamber cleaning** on **2026-08-27T12:13:01**.\n- Sensor snapshot at **2026-09-16T10:13:01** shows pressure **100.5**, temperature **65.2**, RF power **99.0**, pump current **7.8**.\n- Recent lot **ETCH_PROCESS_A** completed at **2026-09-16T07:13:01** with cycle time **41.8**.\n- Retrieved knowledge for ETCH/E1102 states:\n  - Historical case root cause: **MFC drift** plus a **gas line connector disturbed during chamber cleaning not fully seated**; the drift caused delivered gas flow to differ from process target and triggered E1102.\n  - MFC drift symptoms include **E1102 occurrence** and **gas flow deviation from process target**.\n  - Recommended checks include **flow reading vs target, response time, gas supply pressure, gas line connection condition, and calibration records**.\n\n**Interpretation:**\n- The E1102 alarm and matched ETCH/E1102 knowledge support a **gas delivery/MFC-related hypothesis**.\n- The cleaning record provides a possible link to gas-line connector disturbance, but the time gap weakens that link.\n- The single sensor snapshot has no target/baseline/specification, so pressure, temperature, RF power, and pump current cannot confirm or exclude a fault by themselves.\n\n## 3. Recommended actions\n\nDo **not** directly execute or assume approval for high-risk equipment actions. Coordinate with authorized maintenance/process engineering.\n\n1. **Verify gas flow evidence:** compare actual gas flow against process target, check gas flow response time, and review alarm history for repeated E1102 events.\n2. **Review chamber pressure trend:** compare pressure before/after the alarm and check whether pressure fluctuations correlate with gas flow deviation.\n3. **Check gas supply pressure** and **recent MFC calibration records**.\n4. **Inspect gas line connector seating/condition** per approved procedure, especially given the historical cleaning-related connector finding. Treat gas-line work as requiring qualified personnel and proper approval.\n5. **If MFC drift is confirmed:** perform flow calibration with a reference flow meter; replace the controller if calibration cannot restore flow accuracy.\n6. **Assess lot/process impact** if gas flow deviation is confirmed, since the knowledge notes film thickness/process result can deviate.\n\n## 4. Uncertainty or missing evidence\n\n- No actual **gas flow reading**, **process target**, or **flow response time** is provided.\n- No **gas supply pressure**, **MFC calibration history**, or **connector inspection result** is provided.\n- Only **one E1102 alarm** is listed; repeatability is unknown.\n- Only **one sensor snapshot** is provided, with no baseline, trend, or equipment specification limits.\n- The chamber cleaning was **~20 days before** the alarm, so it is not clearly “shortly after cleaning.”\n- The recent lot completed, but there is no yield/thickness/process-result data to confirm impact.\n- Therefore, **MFC drift is the leading hypothesis, but it is not confirmed**; connector seating, gas supply pressure, and other gas-delivery causes remain possible.",
+  "human_approved": true
+}
