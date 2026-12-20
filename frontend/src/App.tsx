@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react'
+import Markdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import './App.css'
+
+const MARKDOWN_PLUGINS = [remarkGfm]
 
 type Equipment = {
   id: number
@@ -364,7 +368,11 @@ function App() {
               : 'diagnosis-result'
           }
         >
-          <pre>{diagnosis}</pre>
+          <div className="diagnosis-markdown">
+            <Markdown remarkPlugins={MARKDOWN_PLUGINS}>
+              {diagnosis}
+            </Markdown>
+          </div>
         </div>
       )}
       {diagnosis && threadId && requiresHumanApproval && !approvalResult && (

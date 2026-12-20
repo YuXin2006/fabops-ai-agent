@@ -293,6 +293,7 @@
 .diagnosis-subtitle {
   margin: 8px 0 20px;
   color: #6b7280;
+  text-align: left;
 }
 
 .question-field {
@@ -381,6 +382,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+  text-align: left;
 }
 
 .result-notice strong {
@@ -431,14 +433,153 @@
   background: #f7f8fa;
   border: 1px solid #e5e7eb;
   overflow-x: auto;
+  text-align: left;
 }
 
-.diagnosis-result pre {
-  margin: 0;
-  white-space: pre-wrap;
-  font-family: inherit;
-  line-height: 1.7;
+.diagnosis-markdown {
+  font-size: 14px;
+  line-height: 1.8;
   color: #374151;
+  text-align: left;
+  letter-spacing: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.diagnosis-markdown > :first-child {
+  margin-top: 0;
+}
+
+.diagnosis-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.diagnosis-markdown h1,
+.diagnosis-markdown h2,
+.diagnosis-markdown h3,
+.diagnosis-markdown h4 {
+  margin: 24px 0 12px;
+  color: #111827;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: normal;
+}
+
+.diagnosis-markdown h1 {
+  font-size: 20px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.diagnosis-markdown h2 {
+  font-size: 17px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.diagnosis-markdown h3 {
+  font-size: 15px;
+}
+
+.diagnosis-markdown h4 {
+  font-size: 14px;
+}
+
+.diagnosis-markdown p {
+  margin: 14px 0;
+}
+
+.diagnosis-markdown ul,
+.diagnosis-markdown ol {
+  margin: 14px 0;
+  padding-left: 26px;
+  list-style-position: outside;
+}
+
+.diagnosis-markdown li {
+  margin: 8px 0;
+  padding-left: 2px;
+}
+
+.diagnosis-markdown li::marker {
+  color: #6b7280;
+}
+
+.diagnosis-markdown li > p {
+  margin: 0;
+}
+
+.diagnosis-markdown strong {
+  color: #111827;
+  font-weight: 600;
+}
+
+.diagnosis-markdown hr {
+  margin: 20px 0;
+  border: none;
+  border-top: 1px solid #e5e7eb;
+}
+
+.diagnosis-markdown blockquote {
+  margin: 16px 0;
+  padding: 8px 16px;
+  border-left: 3px solid #93c5fd;
+  border-radius: 0 6px 6px 0;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.diagnosis-markdown table {
+  width: 100%;
+  margin: 16px 0;
+  border-collapse: collapse;
+  background: #ffffff;
+  font-size: 13.5px;
+}
+
+.diagnosis-markdown th,
+.diagnosis-markdown td {
+  padding: 8px 12px;
+  border: 1px solid #e5e7eb;
+  text-align: left;
+  vertical-align: top;
+}
+
+.diagnosis-markdown th {
+  background: #f3f4f6;
+  color: #111827;
+  font-weight: 600;
+}
+
+.diagnosis-markdown tbody tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+.diagnosis-markdown code {
+  display: inline;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #eef0f3;
+  font-size: 12.5px;
+  line-height: inherit;
+  color: #0f172a;
+}
+
+.diagnosis-markdown pre {
+  margin: 16px 0;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: #111827;
+  overflow-x: auto;
+}
+
+.diagnosis-markdown pre code {
+  display: block;
+  padding: 0;
+  background: transparent;
+  color: #e5e7eb;
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 
 .approval-panel {
@@ -454,6 +595,7 @@
   color: #92400e;
   font-size: 14px;
   font-weight: 600;
+  text-align: left;
 }
 
 .approval-actions {
@@ -503,6 +645,7 @@
   border: 1px solid #bbf7d0;
   color: #166534;
   font-weight: 600;
+  text-align: left;
 }
 
 .work-order-panel {
