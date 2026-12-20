@@ -37,6 +37,54 @@ def load_json(path: Path) -> Any:
         return json.load(file)
 
 
+def resolve_trace_path(
+    case: dict[str, Any],
+) -> Path | None:
+    """
+    定位某个 case 对应的 Trace 文件。
+
+    1. 优先使用与 case_id 同名的固定 Trace，
+       保证历史评估结果可复现。
+    2. 固定 Trace 不存在时，按
+       {prefix}-{equipment}-{alarm}-{hash}.json
+       匹配最近一次实时运行产生的 Trace。
+
+    service.run_diagnosis 生成的 case_id 带随机后缀，
+    因此必须支持第二种匹配方式，否则永远找不到实时 Trace。
+    """
+
+    case_id = case["case_id"]
+
+    exact_path = (
+        TRACE_DIR
+        / f"{case_id}.json"
+    )
+
+    if exact_path.exists():
+        return exact_path
+
+    equipment_name = case.get(
+        "equipment_name"
+    )
+    alarm_code = case.get("alarm_code")
+
+    if not equipment_name or not alarm_code:
+        return None
+
+    candidates = sorted(
+        TRACE_DIR.glob(
+            f"*-{equipment_name}-{alarm_code}-*.json"
+        ),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+
+    if not candidates:
+        return None
+
+    return candidates[0]
+
+
 def build_evidence_from_trace(
     trace: dict[str, Any],
 ) -> list[dict[str, Any]]:
@@ -88,9 +136,8 @@ def main(case_id_filter: str | None = None) -> bool:
             and case_id != case_id_filter
         ):
             continue
-        trace_path = (
-            TRACE_DIR
-            / f"{case_id}.json"
+        trace_path = resolve_trace_path(
+            case
         )
 
         print(
@@ -99,12 +146,17 @@ def main(case_id_filter: str | None = None) -> bool:
             f"=========="
         )
 
-        if not trace_path.exists():
+        if trace_path is None:
             print(
-                f"[ERROR] Trace not found: "
-                f"{trace_path}"
+                f"[ERROR] Trace not found for case: "
+                f"{case_id}"
             )
             continue
+
+        print(
+            "Trace:",
+            trace_path.name,
+        )
 
         trace = load_json(trace_path)
 

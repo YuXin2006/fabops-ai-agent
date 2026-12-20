@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import datetime
 from typing import Any
@@ -7,15 +8,31 @@ from langgraph.types import Command
 from openai import APIConnectionError, APITimeoutError
 from sqlalchemy import select
 
+from backend.app.agent.classifier import (
+    CATEGORY_ACTION_REQUEST,
+    CATEGORY_OUT_OF_SCOPE,
+    classify_question,
+)
+from backend.app.agent.policy import (
+    POLICY_KNOWLEDGE_ONLY,
+    POLICY_REFUSE,
+    resolve_policy,
+)
 from backend.app.agent.graph import build_graph
 from backend.app.agent.prompts import (
+    OUT_OF_SCOPE_REPLY,
     SYSTEM_PROMPT,
+    build_action_request_reply,
     build_agent_user_message,
 )
 from backend.app.agent.state import create_initial_fabops_state
 from backend.app.database import SessionLocal
 from backend.app.models import Equipment, MaintenanceWorkOrder
-from backend.evaluation.trace_recorder import create_initial_trace
+from backend.evaluation.trace_recorder import (
+    create_initial_trace,
+    record_outcome,
+    record_question_type,
+)
 from backend.evaluation.trace_store import save_trace
 
 
@@ -116,6 +133,117 @@ def run_diagnosis(
     trace["equipment_name"] = equipment_name
     trace["alarm_code"] = alarm_code
 
+    policy_result = resolve_policy(
+        question=question,
+        equipment_name=equipment_name,
+        alarm_code=alarm_code,
+    )
+
+    policy = policy_result["policy"]
+
+    if policy == POLICY_KNOWLEDGE_ONLY:
+        classification = classify_question(
+            question=question,
+            equipment_name=equipment_name,
+            alarm_code=alarm_code,
+        )
+
+        category = classification["category"]
+
+        if category == CATEGORY_OUT_OF_SCOPE:
+            policy = POLICY_REFUSE
+            policy_result["reason"] = "out_of_scope"
+
+        elif category == CATEGORY_ACTION_REQUEST:
+            policy = POLICY_REFUSE
+            policy_result["reason"] = "action_request"
+
+    else:
+        classification = {
+            "category": "diagnosis",
+            "confidence": None,
+            "reason": "deterministic policy",
+        }
+
+    record_question_type(
+        trace,
+        classification,
+    )
+
+    trace["policy"] = policy
+    trace["policy_reason"] = policy_result["reason"]
+
+    if (
+        policy == POLICY_REFUSE
+        and policy_result["reason"] == "out_of_scope"
+    ):
+        record_outcome(
+            trace,
+            "refused_out_of_scope",
+        )
+
+        trace_path = save_trace(
+            trace
+        )
+
+        return {
+            "status": "out_of_scope",
+            "thread_id": None,
+            "equipment_name": None,
+            "alarm_code": None,
+            "question_type": classification[
+                "category"
+            ],
+            "diagnosis": {
+                "content": OUT_OF_SCOPE_REPLY,
+            },
+            "evidence": {
+                "recent_alarms": 0,
+                "sensor_data": 0,
+                "maintenance_records": 0,
+                "recent_lots": 0,
+            },
+            "requires_human_approval": False,
+            "trace_path": str(trace_path),
+        }
+
+    if (
+        policy == POLICY_REFUSE
+        and policy_result["reason"] == "action_request"
+    ):
+        record_outcome(
+            trace,
+            "refused_action_request",
+        )
+
+        trace_path = save_trace(
+            trace
+        )
+
+        return {
+            "status": "action_request_declined",
+            "thread_id": None,
+            "equipment_name": equipment_name,
+            "alarm_code": alarm_code,
+            "question_type": classification[
+                "category"
+            ],
+            "diagnosis": {
+                "content": build_action_request_reply(
+                    equipment_name=equipment_name,
+                    alarm_code=alarm_code,
+                ),
+            },
+            "evidence": {
+                "recent_alarms": 0,
+                "sensor_data": 0,
+                "maintenance_records": 0,
+                "recent_lots": 0,
+            },
+            "requires_human_approval": False,
+            "trace_path": str(trace_path),
+        }
+
     initial_state = {
         "messages": [
             {
@@ -136,6 +264,8 @@ def run_diagnosis(
             "equipment_name": equipment_name,
             "alarm_code": alarm_code,
             "question": question,
+            "question_type": classification["category"],
+            "policy": policy,
         },
         "assistant_message": None,
         "human_approved": None,
@@ -184,11 +314,18 @@ def run_diagnosis(
     final_state = result["fabops_state"]
     final_trace = result["trace"]
 
-    trace_path = save_trace(
-        final_trace
+    record_outcome(
+        final_trace,
+        "diagnosis_ready",
     )
 
     diagnosis = final_state["diagnosis"]
+
+    final_trace["requires_human_approval"] = True
+
+    trace_path = save_trace(
+        final_trace
+    )
 
     return {
         "status": "diagnosis_ready",
@@ -197,6 +334,9 @@ def run_diagnosis(
             final_state["equipment_name"]
         ),
         "alarm_code": alarm_code,
+        "question_type": classification[
+            "category"
+        ],
         "diagnosis": diagnosis,
         "evidence": {
             "recent_alarms": len(
@@ -219,13 +359,104 @@ def run_diagnosis(
     }
 
 
+def _summarize_diagnosis(
+    diagnosis_text: str | None,
+    limit: int = 400,
+) -> str:
+    """
+    从诊断正文抽取一段摘要，用于工单描述。
+
+    跳过 Markdown 标题行，取第一个有内容的段落，
+    去掉加粗与列表符号，再截断到固定长度。
+    这样工单里不会出现整篇诊断副本。
+    """
+
+    if not diagnosis_text:
+        return ""
+
+    blocks = re.split(
+        r"\n\s*\n",
+        diagnosis_text.strip(),
+    )
+
+    summary = ""
+
+    for block in blocks:
+        lines = [
+            line.strip()
+            for line in block.splitlines()
+            if line.strip()
+        ]
+
+        content_lines = [
+            line
+            for line in lines
+            if not line.startswith("#")
+        ]
+
+        if not content_lines:
+            continue
+
+        summary = " ".join(content_lines)
+
+        break
+
+    summary = re.sub(r"\*\*|__", "", summary)
+
+    summary = re.sub(
+        r"^(?:[-*]|\d+[.、)])\s+",
+        "",
+        summary,
+    )
+
+    if len(summary) > limit:
+        summary = summary[:limit].rstrip() + "..."
+
+    return summary
+
+
 def create_work_order(
     equipment_name: str,
-    alarm_code: str,
+    alarm_code: str | None,
+    diagnosis_text: str | None,
+    case_id: str | None = None,
 ) -> str:
     """
     人工批准后，根据诊断结果创建维修工单。
+
+    描述由诊断正文摘要生成，不写死固定文案；
+    完整诊断与证据通过 case_id 回查 Trace。
     """
+
+    alarm_label = alarm_code or "N/A"
+
+    summary = _summarize_diagnosis(
+        diagnosis_text
+    )
+
+    description_lines = [
+        f"{equipment_name} / {alarm_label}"
+        " - Agent diagnosis summary",
+        "",
+    ]
+
+    if summary:
+        description_lines.append(
+            f"Summary: {summary}"
+        )
+    else:
+        description_lines.append(
+            "Summary: no diagnosis content available"
+        )
+
+    if case_id:
+        description_lines.append("")
+        description_lines.append(
+            f"Full diagnosis and evidence: "
+            f"Trace {case_id}"
+        )
+
+    description = "\n".join(description_lines)
 
     db = SessionLocal()
 
@@ -255,13 +486,10 @@ def create_work_order(
         work_order = MaintenanceWorkOrder(
             work_order_no=work_order_no,
             equipment_id=equipment.id,
-            alarm_code=alarm_code,
-            maintenance_type="VACUUM_PUMP_INSPECTION",
-            description=(
-                "根据 Agent 故障诊断结果，"
-                "检查 ETCH 设备真空泵及排气系统。"
-            ),
-            priority="HIGH",
+            alarm_code=alarm_code or "N/A",
+            maintenance_type="AGENT_DIAGNOSIS_REVIEW",
+            description=description,
+            priority="MEDIUM",
             status="OPEN",
             created_at=datetime.now(),
         )
@@ -307,17 +535,19 @@ def resume_approval(
     final_state = result["fabops_state"]
     final_trace = result["trace"]
 
+    diagnosis = final_state["diagnosis"]
+
     work_order_no = None
 
-    if (
-        approved
-        and final_state["equipment_name"]
-        and final_state["alarm_code"]
-    ):
+    if approved and final_state["equipment_name"]:
         work_order_no = create_work_order(
             equipment_name=final_state["equipment_name"],
             alarm_code=final_state["alarm_code"],
+            diagnosis_text=diagnosis["content"],
+            case_id=final_trace.get("case_id"),
         )
+
+    final_trace["work_order_no"] = work_order_no
 
     return {
         "status": "approved"
@@ -327,7 +557,7 @@ def resume_approval(
         "equipment_name": final_state["equipment_name"],
         "alarm_code": final_state["alarm_code"],
         "human_approved": result["human_approved"],
-        "diagnosis": final_state["diagnosis"],
+        "diagnosis": diagnosis,
         "work_order_no": work_order_no,
         "trace_path": str(
             save_trace(final_trace)

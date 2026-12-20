@@ -45,6 +45,9 @@ services:
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-m3}
       HF_HUB_OFFLINE: "1"
       TRANSFORMERS_OFFLINE: "1"
+      HTTPS_PROXY: ${HTTPS_PROXY:-http://host.docker.internal:7890}
+      HTTP_PROXY: ${HTTP_PROXY:-http://host.docker.internal:7890}
+      NO_PROXY: ${NO_PROXY:-localhost,127.0.0.1,postgres,qdrant}
     volumes:
       - ${HF_CACHE_PATH:-C:/Users/YuXin/.cache/huggingface}:/root/.cache/huggingface
       - ./backend:/app/backend

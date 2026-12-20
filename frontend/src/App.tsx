@@ -31,14 +31,21 @@ type WorkOrder = {
 }
 
 type DiagnosisResponse = {
-  thread_id: string
+  status?: string
+  question_type?: string | null
+  thread_id: string | null
+  requires_human_approval?: boolean
   diagnosis?: {
     content?: string
   }
 }
 
+const STATUS_OUT_OF_SCOPE = 'out_of_scope'
+const STATUS_ACTION_DECLINED = 'action_request_declined'
+
 type ApprovalResponse = {
   human_approved: boolean | null
+  work_order_no?: string | null
 }
 
 const REQUEST_TIMEOUT_MS = 15000
@@ -115,11 +122,14 @@ function App() {
   const [error, setError] = useState('')
   const [alarmError, setAlarmError] = useState('')
   const [diagnosis, setDiagnosis] = useState('')
+  const [diagnosisStatus, setDiagnosisStatus] = useState('')
   const [question, setQuestion] = useState('')
+  const [askQuestion, setAskQuestion] = useState('')
   const [selectedAlarmCode, setSelectedAlarmCode] = useState('')
   const [diagnosisLoading, setDiagnosisLoading] = useState(false)
   const [diagnosisError, setDiagnosisError] = useState('')
   const [threadId, setThreadId] = useState('')
+  const [requiresHumanApproval, setRequiresHumanApproval] = useState(true)
   const [approvalLoading, setApprovalLoading] = useState(false)
   const [approvalResult, setApprovalResult] = useState('')
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([])
@@ -145,7 +155,17 @@ function App() {
         setWorkOrderError(err.message)
       })
   }, [])
+  const resetDiagnosisState = () => {
+    setDiagnosis('')
+    setDiagnosisStatus('')
+    setDiagnosisError('')
+    setThreadId('')
+    setRequiresHumanApproval(true)
+    setApprovalResult('')
+  }
+
   const handleEquipmentClick = (item: Equipment) => {
+    resetDiagnosisState()
     setSelectedEquipment(item)
     setAlarms([])
     setAlarmError('')
@@ -166,6 +186,7 @@ function App() {
   }
 
   const handleBack = () => {
+    resetDiagnosisState()
     setSelectedEquipment(null)
     setAlarms([])
     setAlarmError('')
@@ -177,6 +198,7 @@ function App() {
     }
 
     setDiagnosis('')
+    setDiagnosisStatus('')
     setDiagnosisError('')
     setDiagnosisLoading(true)
 
@@ -197,7 +219,55 @@ function App() {
     )
       .then((data) => {
         setDiagnosis(data.diagnosis?.content ?? '')
+        setDiagnosisStatus(data.status ?? '')
         setThreadId(data.thread_id ?? '')
+        setRequiresHumanApproval(
+          data.requires_human_approval ?? true,
+        )
+        setApprovalResult('')
+      })
+      .catch((err: Error) => {
+        setDiagnosisError(err.message)
+      })
+      .finally(() => {
+        setDiagnosisLoading(false)
+      })
+  }
+
+  const handleAsk = () => {
+    const trimmedQuestion = askQuestion.trim()
+
+    if (!trimmedQuestion) {
+      return
+    }
+
+    setDiagnosis('')
+    setDiagnosisStatus('')
+    setDiagnosisError('')
+    setThreadId('')
+    setApprovalResult('')
+    setDiagnosisLoading(true)
+
+    fetchJson<DiagnosisResponse>(
+      `${API_BASE}/agent/ask`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          question: trimmedQuestion,
+        }),
+      },
+      DIAGNOSIS_TIMEOUT_MS,
+    )
+      .then((data) => {
+        setDiagnosis(data.diagnosis?.content ?? '')
+        setDiagnosisStatus(data.status ?? '')
+        setThreadId(data.thread_id ?? '')
+        setRequiresHumanApproval(
+          data.requires_human_approval ?? true,
+        )
         setApprovalResult('')
       })
       .catch((err: Error) => {
@@ -231,11 +301,15 @@ function App() {
       APPROVAL_TIMEOUT_MS,
     )
       .then((data) => {
-        setApprovalResult(
-          data.human_approved
-            ? 'Agent recommendation approved.'
-            : 'Agent recommendation rejected.',
-        )
+        if (data.human_approved) {
+          setApprovalResult(
+            data.work_order_no
+              ? `Agent recommendation approved. Work order ${data.work_order_no} created.`
+              : 'Agent recommendation approved.',
+          )
+        } else {
+          setApprovalResult('Agent recommendation rejected.')
+        }
 
         fetchJson<WorkOrder[]>(
           `${API_BASE}/maintenance/work-orders`,
@@ -257,6 +331,76 @@ function App() {
 
   const alarmCodeOptions = Array.from(
     new Map(alarms.map((alarm) => [alarm.alarm_code, alarm])).values(),
+  )
+
+  const diagnosisResultBlock = (
+    <>
+      {diagnosisStatus === STATUS_OUT_OF_SCOPE && (
+        <div className="result-notice notice-refused">
+          <strong>Request not processed</strong>
+          <span>
+            This question is outside the scope of the FabOps
+            agent. No equipment data was collected and no
+            diagnosis was produced.
+          </span>
+        </div>
+      )}
+      {diagnosisStatus === STATUS_ACTION_DECLINED && (
+        <div className="result-notice notice-declined">
+          <strong>No action executed</strong>
+          <span>
+            The agent does not execute operations. No
+            equipment state was changed and no work order
+            was created.
+          </span>
+        </div>
+      )}
+      {diagnosis && (
+        <div
+          className={
+            diagnosisStatus === STATUS_OUT_OF_SCOPE ||
+            diagnosisStatus === STATUS_ACTION_DECLINED
+              ? 'diagnosis-result result-muted'
+              : 'diagnosis-result'
+          }
+        >
+          <pre>{diagnosis}</pre>
+        </div>
+      )}
+      {diagnosis && threadId && requiresHumanApproval && !approvalResult && (
+        <div className="approval-panel">
+          <p className="approval-warning">
+            Human approval is required before accepting
+            the Agent recommendation.
+          </p>
+
+          <div className="approval-actions">
+            <button
+              type="button"
+              className="approve-button"
+              onClick={() => handleApproval(true)}
+              disabled={approvalLoading}
+            >
+              {approvalLoading ? 'Submitting...' : 'Approve'}
+            </button>
+
+            <button
+              type="button"
+              className="reject-button"
+              onClick={() => handleApproval(false)}
+              disabled={approvalLoading}
+            >
+              Reject
+            </button>
+          </div>
+        </div>
+      )}
+      {approvalResult && (
+        <div className="approval-result">
+          {approvalResult}
+        </div>
+      )}
+    </>
   )
 
   return (
@@ -330,6 +474,42 @@ function App() {
               ))}
             </section>
           )}
+
+          <div className="diagnosis-panel">
+            <div>
+              <p className="eyebrow">FABOPS AI AGENT</p>
+              <h2>Ask the Agent</h2>
+              <p className="diagnosis-subtitle">
+                Ask an equipment or maintenance question without
+                selecting a specific equipment first.
+              </p>
+            </div>
+            <label className="question-field">
+              <span>Your question</span>
+              <textarea
+                className="question-input"
+                value={askQuestion}
+                onChange={(event) => setAskQuestion(event.target.value)}
+                rows={3}
+                placeholder="e.g. What is the recommended first response when chamber pressure alarm E2034 occurs?"
+              />
+            </label>
+            <button
+              type="button"
+              className="diagnosis-button"
+              onClick={handleAsk}
+              disabled={diagnosisLoading || !askQuestion.trim()}
+            >
+              {diagnosisLoading ? 'Analyzing...' : 'Ask FabOps Agent'}
+            </button>
+            {diagnosisError && (
+              <div className="message error">
+                Failed to run request: {diagnosisError}
+              </div>
+            )}
+            {diagnosisResultBlock}
+          </div>
+
           {workOrderError && (
             <div className="message error">
               Failed to load work orders: {workOrderError}
@@ -530,45 +710,7 @@ function App() {
                 Failed to run diagnosis: {diagnosisError}
               </div>
             )}
-            {diagnosis && (
-              <div className="diagnosis-result">
-                <pre>{diagnosis}</pre>
-              </div>
-            )}
-            {diagnosis && threadId && !approvalResult && (
-              <div className="approval-panel">
-                <p className="approval-warning">
-                  Human approval is required before accepting
-                  the Agent recommendation.
-                </p>
-
-                <div className="approval-actions">
-                  <button
-                    type="button"
-                    className="approve-button"
-                    onClick={() => handleApproval(true)}
-                    disabled={approvalLoading}
-                  >
-                    {approvalLoading ? 'Submitting...' : 'Approve'}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="reject-button"
-                    onClick={() => handleApproval(false)}
-                    disabled={approvalLoading}
-                  >
-                    Reject
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {approvalResult && (
-              <div className="approval-result">
-                {approvalResult}
-              </div>
-            )}
+            {diagnosisResultBlock}
           </div>
         </>
       )}

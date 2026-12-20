@@ -15,13 +15,59 @@ def create_initial_trace(
     return {
         "case_id": case_id,
         "question": question,
+        "question_type": None,
+        "question_confidence": None,
+        "question_reason": None,
+        "policy": None,
+        "policy_reason": None,
+        "outcome": None,
         "equipment_name": None,
         "alarm_code": None,
         "tool_calls": [],
         "evidence": {},
         "diagnosis": None,
+        "requires_human_approval": None,
         "human_approved": None,
+        "work_order_no": None,
     }
+
+
+def record_outcome(
+    trace: dict[str, Any],
+    outcome: str,
+) -> None:
+    """
+    记录本次请求的最终去向。
+
+    refused_out_of_scope 表示未进入 Agent Graph，
+    没有任何 Tool Call 与诊断结果。
+    """
+
+    trace["outcome"] = outcome
+
+
+def record_question_type(
+    trace: dict[str, Any],
+    classification: dict[str, Any],
+) -> None:
+    """
+    记录问题分类结果。
+
+    分类是策略层输入，
+    需要单独落盘以便核对分类是否正确。
+    """
+
+    trace["question_type"] = classification.get(
+        "category"
+    )
+
+    trace["question_confidence"] = classification.get(
+        "confidence"
+    )
+
+    trace["question_reason"] = classification.get(
+        "reason"
+    )
 
 
 def record_tool_call(

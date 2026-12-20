@@ -12,7 +12,8 @@
       "get_recent_alarms",
       "get_sensor_data",
       "get_maintenance_records",
-      "get_recent_lots"
+      "get_recent_lots",
+      "search_knowledge_base"
     ]
   }
 ]

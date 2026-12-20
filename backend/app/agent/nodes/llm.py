@@ -7,6 +7,29 @@ from backend.app.llm.llm_client import (
 )
 
 
+MAX_SEARCH_CALLS = 2
+
+
+def _count_tool_calls(
+    state: dict[str, Any],
+    tool_name: str,
+) -> int:
+    """
+    统计本次运行内某个 Tool 已被调用的次数。
+
+    Trace 由 Tool Node 累加，
+    这里只读取，不修改。
+    """
+
+    trace = state.get("trace") or {}
+
+    return sum(
+        1
+        for tool_call in trace.get("tool_calls", [])
+        if tool_call.get("name") == tool_name
+    )
+
+
 def llm_node(
     state: dict[str, Any],
 ) -> dict[str, Any]:
@@ -22,12 +45,32 @@ def llm_node(
 
     print("\n========== LLM Node ==========")
 
-    response = get_client().chat.completions.create(
-        model=MODEL,
-        messages=state["messages"],
-        tools=TOOLS,
-        tool_choice="auto",
+    search_calls = _count_tool_calls(
+        state,
+        "search_knowledge_base",
     )
+
+    if search_calls >= MAX_SEARCH_CALLS:
+        print(
+            "[LLM Decision] Knowledge search budget "
+            f"exhausted ({search_calls}/{MAX_SEARCH_CALLS}), "
+            "forcing diagnosis."
+        )
+
+        response = get_client().chat.completions.create(
+            model=MODEL,
+            messages=state["messages"],
+            tools=TOOLS,
+            tool_choice="none",
+        )
+
+    else:
+        response = get_client().chat.completions.create(
+            model=MODEL,
+            messages=state["messages"],
+            tools=TOOLS,
+            tool_choice="auto",
+        )
 
     assistant_message = response.choices[0].message
 

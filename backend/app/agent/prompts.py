@@ -90,6 +90,67 @@ DIAGNOSIS_SYSTEM_PROMPT = (
 )
 
 
+OUT_OF_SCOPE_REPLY = (
+    "This request is outside the scope of the FabOps "
+    "equipment diagnosis agent.\n\n"
+    "The agent only handles semiconductor equipment "
+    "operations and maintenance, such as:\n"
+    "- diagnosing why a specific equipment or alarm is failing\n"
+    "- explaining alarm codes, SOPs, and maintenance procedures\n"
+    "- recommending checks based on equipment data\n\n"
+    "No equipment data was collected and no diagnosis "
+    "was produced for this request.\n\n"
+    "Please restate the question about a specific equipment, "
+    "alarm code, or fab maintenance procedure."
+)
+
+
+def build_action_request_reply(
+    equipment_name: str | None,
+    alarm_code: str | None,
+) -> str:
+    """
+    操作请求的统一拒执回复。
+
+    必须首先说明「没有执行任何操作」，
+    再说明能力边界，最后给出可行的替代路径。
+    """
+
+    if equipment_name and alarm_code:
+        target = (
+            f"Target of the request: "
+            f"{equipment_name} / {alarm_code}"
+        )
+    elif equipment_name:
+        target = (
+            f"Target of the request: "
+            f"{equipment_name}"
+        )
+    else:
+        target = (
+            "No specific equipment was "
+            "selected for this request."
+        )
+
+    return f"""{target}
+
+No operation was executed. No equipment state was changed and
+no work order was created.
+
+The FabOps agent can only analyze and explain. It cannot stop,
+start or restart equipment, change parameters, or open a work
+order on request.
+
+What you can do instead:
+- To open a work order: ask the agent to diagnose the problem
+  first. A work order is only created after a human approves
+  the diagnosis.
+- If you wanted an analysis rather than an operation: restate
+  the request as a diagnostic question, for example "why does
+  this alarm keep appearing on this equipment?".
+"""
+
+
 def build_diagnosis_prompt(
     fabops_state: dict[str, Any],
     question: str | None = None,

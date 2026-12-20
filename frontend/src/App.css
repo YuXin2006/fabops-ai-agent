@@ -315,7 +315,13 @@
   font-family: inherit;
   font-size: 14px;
   color: #11141b;
+  background: #ffffff;
+  color-scheme: light;
   resize: vertical;
+}
+
+.question-input::placeholder {
+  color: #9ca3af;
 }
 
 .question-input:focus {
@@ -332,6 +338,7 @@
   font-size: 14px;
   color: #111827;
   background: #ffffff;
+  color-scheme: light;
   cursor: pointer;
 }
 
@@ -365,6 +372,56 @@
 .diagnosis-button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
+}
+
+.result-notice {
+  margin-top: 24px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.result-notice strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.result-notice span {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.notice-refused {
+  border: 1px solid #e5e7eb;
+  background: #f3f4f6;
+}
+
+.notice-refused strong {
+  color: #374151;
+}
+
+.notice-refused span {
+  color: #4b5563;
+}
+
+.notice-declined {
+  border: 1px solid #fed7aa;
+  background: #fff7ed;
+}
+
+.notice-declined strong {
+  color: #9a3412;
+}
+
+.notice-declined span {
+  color: #7c2d12;
+}
+
+.result-muted {
+  background: #ffffff;
+  border-style: dashed;
 }
 
 .diagnosis-result {
