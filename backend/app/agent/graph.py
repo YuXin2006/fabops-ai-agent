@@ -4,7 +4,10 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, StateGraph
 
-from backend.app.agent.edges import route_after_llm
+from backend.app.agent.edges import (
+    route_after_diagnosis,
+    route_after_llm,
+)
 from backend.app.agent.nodes.approval import human_approval_node
 from backend.app.agent.nodes.diagnosis import diagnosis_node
 from backend.app.agent.nodes.llm import llm_node
@@ -79,9 +82,13 @@ def build_graph(
         "llm",
     )
 
-    graph_builder.add_edge(
+    graph_builder.add_conditional_edges(
         "diagnosis",
-        "human_approval",
+        route_after_diagnosis,
+        {
+            "human_approval": "human_approval",
+            "end": END,
+        },
     )
 
     graph_builder.add_edge(

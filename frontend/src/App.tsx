@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import './App.css'
@@ -138,6 +138,12 @@ function App() {
   const [approvalResult, setApprovalResult] = useState('')
   const [workOrders, setWorkOrders] = useState<WorkOrder[]>([])
   const [workOrderError, setWorkOrderError] = useState('')
+  const [workOrderNotice, setWorkOrderNotice] = useState('')
+  const [selectedWorkOrderIds, setSelectedWorkOrderIds] = useState<number[]>(
+    [],
+  )
+  const [workOrderDeleting, setWorkOrderDeleting] = useState(false)
+  const selectAllRef = useRef<HTMLInputElement | null>(null)
   useEffect(() => {
     fetchJson<Equipment[]>(`${API_BASE}/equipment`)
       .then((data) => {
@@ -332,6 +338,92 @@ function App() {
         setApprovalLoading(false)
       })
   }
+
+  const toggleWorkOrderSelection = (id: number) => {
+    setSelectedWorkOrderIds((prev) =>
+      prev.includes(id)
+        ? prev.filter((item) => item !== id)
+        : [...prev, id],
+    )
+  }
+
+  const toggleAllWorkOrders = () => {
+    setSelectedWorkOrderIds((prev) =>
+      prev.length === workOrders.length
+        ? []
+        : workOrders.map((item) => item.id),
+    )
+  }
+
+  const handleDeleteSelectedWorkOrders = () => {
+    if (
+      selectedWorkOrderIds.length === 0 ||
+      workOrderDeleting
+    ) {
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Delete ${selectedWorkOrderIds.length} work order(s)? This cannot be undone.`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setWorkOrderDeleting(true)
+    setWorkOrderNotice('')
+    setWorkOrderError('')
+
+    fetchJson<{
+      deleted_ids: number[]
+      missing_ids: number[]
+    }>(
+      `${API_BASE}/maintenance/work-orders/bulk-delete`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ids: selectedWorkOrderIds,
+        }),
+      },
+    )
+      .then((data) => {
+        const deletedIds = new Set(data.deleted_ids)
+
+        setWorkOrders((prev) =>
+          prev.filter((item) => !deletedIds.has(item.id)),
+        )
+
+        setSelectedWorkOrderIds([])
+
+        const missingCount = data.missing_ids.length
+
+        setWorkOrderNotice(
+          missingCount > 0
+            ? `Deleted ${data.deleted_ids.length} work order(s). ${missingCount} already removed.`
+            : `Deleted ${data.deleted_ids.length} work order(s).`,
+        )
+      })
+      .catch((err: Error) => {
+        setWorkOrderError(err.message)
+      })
+      .finally(() => {
+        setWorkOrderDeleting(false)
+      })
+  }
+
+  useEffect(() => {
+    const node = selectAllRef.current
+
+    if (node) {
+      node.indeterminate =
+        selectedWorkOrderIds.length > 0 &&
+        selectedWorkOrderIds.length < workOrders.length
+    }
+  }, [selectedWorkOrderIds, workOrders])
 
   const alarmCodeOptions = Array.from(
     new Map(alarms.map((alarm) => [alarm.alarm_code, alarm])).values(),
@@ -544,19 +636,80 @@ function App() {
               </div>
             </div>
 
+            {workOrderNotice && (
+              <div className="work-order-notice">
+                {workOrderNotice}
+              </div>
+            )}
+
             {workOrders.length === 0 ? (
               <div className="message">
                 No maintenance work orders.
               </div>
             ) : (
-              <div className="work-order-list">
+              <>
+                <div className="work-order-toolbar">
+                  <label className="work-order-select-all">
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      checked={
+                        selectedWorkOrderIds.length > 0 &&
+                        selectedWorkOrderIds.length ===
+                          workOrders.length
+                      }
+                      onChange={toggleAllWorkOrders}
+                    />
+                    <span>Select all ({workOrders.length})</span>
+                  </label>
+
+                  <div className="work-order-toolbar-actions">
+                    <span className="work-order-selected-count">
+                      {selectedWorkOrderIds.length} selected
+                    </span>
+
+                    <button
+                      type="button"
+                      className="work-order-delete-button"
+                      disabled={
+                        selectedWorkOrderIds.length === 0 ||
+                        workOrderDeleting
+                      }
+                      onClick={handleDeleteSelectedWorkOrders}
+                    >
+                      {workOrderDeleting
+                        ? 'Deleting...'
+                        : 'Delete Selected'}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="work-order-list">
                 {workOrders.map((workOrder) => (
                   <article
-                    className="work-order-card"
+                    className={`work-order-card${
+                      selectedWorkOrderIds.includes(workOrder.id)
+                        ? ' selected'
+                        : ''
+                    }`}
                     key={workOrder.id}
                   >
                     <div className="work-order-main">
-                      <div>
+                      <label className="work-order-checkbox">
+                        <input
+                          type="checkbox"
+                          checked={selectedWorkOrderIds.includes(
+                            workOrder.id,
+                          )}
+                          onChange={() =>
+                            toggleWorkOrderSelection(
+                              workOrder.id,
+                            )
+                          }
+                        />
+                      </label>
+
+                      <div className="work-order-text">
                         <span className="work-order-number">
                           {workOrder.work_order_no}
                         </span>
@@ -599,8 +752,9 @@ function App() {
                       </div>
                     </div>
                   </article>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </>
             )}
           </section>
         </>

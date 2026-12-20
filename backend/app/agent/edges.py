@@ -27,3 +27,22 @@ def route_after_llm(
         return "tools"
 
     return "diagnosis"
+
+def route_after_diagnosis(
+    state: dict[str, Any],
+) -> str:
+    """
+    Conditional Routing
+
+    诊断完成后：
+        工程师明确要求创建工单
+            → Human Approval Node
+
+        未要求创建工单
+            → END（不挂起，不建单）
+    """
+
+    if state.get("work_order_requested"):
+        return "human_approval"
+
+    return "end"

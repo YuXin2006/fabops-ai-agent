@@ -782,6 +782,7 @@ but such actions always require human approval.
         "fabops_state": create_initial_fabops_state(),
         "assistant_message": None,
         "human_approved": None,
+        "work_order_requested": True,
         "trace": trace,
     }
 

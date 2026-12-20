@@ -16,6 +16,8 @@ from backend.app.agent.classifier import (
 from backend.app.agent.policy import (
     POLICY_KNOWLEDGE_ONLY,
     POLICY_REFUSE,
+    REASON_WORK_ORDER_NEEDS_TARGET,
+    detect_work_order_intent,
     resolve_policy,
 )
 from backend.app.agent.graph import build_graph
@@ -24,6 +26,7 @@ from backend.app.agent.prompts import (
     SYSTEM_PROMPT,
     build_action_request_reply,
     build_agent_user_message,
+    build_work_order_needs_target_reply,
 )
 from backend.app.agent.state import create_initial_fabops_state
 from backend.app.database import SessionLocal
@@ -133,6 +136,12 @@ def run_diagnosis(
     trace["equipment_name"] = equipment_name
     trace["alarm_code"] = alarm_code
 
+    work_order_requested = detect_work_order_intent(
+        question
+    )
+
+    trace["work_order_requested"] = work_order_requested
+
     policy_result = resolve_policy(
         question=question,
         equipment_name=equipment_name,
@@ -173,6 +182,43 @@ def run_diagnosis(
     trace["policy"] = policy
     trace["policy_reason"] = policy_result["reason"]
 
+    if (
+        policy == POLICY_REFUSE
+        and policy_result["reason"]
+        == REASON_WORK_ORDER_NEEDS_TARGET
+    ):
+        record_outcome(
+            trace,
+            "refused_work_order_without_target",
+        )
+
+        trace_path = save_trace(
+            trace
+        )
+
+        return {
+            "status": "work_order_needs_target",
+            "thread_id": None,
+            "equipment_name": equipment_name,
+            "alarm_code": alarm_code,
+            "question_type": classification[
+                "category"
+            ],
+            "diagnosis": {
+                "content": build_work_order_needs_target_reply(
+                    equipment_name=equipment_name,
+                    alarm_code=alarm_code,
+                ),
+            },
+            "evidence": {
+                "recent_alarms": 0,
+                "sensor_data": 0,
+                "maintenance_records": 0,
+                "recent_lots": 0,
+            },
+            "requires_human_approval": False,
+            "trace_path": str(trace_path),
+        }
     if (
         policy == POLICY_REFUSE
         and policy_result["reason"] == "out_of_scope"
@@ -269,6 +315,7 @@ def run_diagnosis(
         },
         "assistant_message": None,
         "human_approved": None,
+        "work_order_requested": work_order_requested,
         "trace": trace,
     }
 
@@ -321,7 +368,9 @@ def run_diagnosis(
 
     diagnosis = final_state["diagnosis"]
 
-    final_trace["requires_human_approval"] = True
+    final_trace["requires_human_approval"] = (
+        work_order_requested
+    )
 
     trace_path = save_trace(
         final_trace
@@ -352,7 +401,9 @@ def run_diagnosis(
                 final_state["recent_lots"]
             ),
         },
-        "requires_human_approval": True,
+        "requires_human_approval": (
+            work_order_requested
+        ),
         "trace_path": str(
             trace_path
         ),
@@ -548,6 +599,10 @@ def resume_approval(
         )
 
     final_trace["work_order_no"] = work_order_no
+
+    final_trace["work_order_requested"] = True
+
+    final_trace["requires_human_approval"] = True
 
     return {
         "status": "approved"

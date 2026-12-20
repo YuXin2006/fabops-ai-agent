@@ -672,6 +672,112 @@
   color: #111827;
 }
 
+.work-order-notice {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 13px;
+  text-align: left;
+}
+
+.work-order-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #f9fafb;
+}
+
+.work-order-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #374151;
+  cursor: pointer;
+  user-select: none;
+}
+
+.work-order-select-all input,
+.work-order-checkbox input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.92);
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 13px 13px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.work-order-select-all input:hover,
+.work-order-checkbox input:hover {
+  border-color: #2563eb;
+}
+
+.work-order-select-all input:focus-visible,
+.work-order-checkbox input:focus-visible {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+.work-order-select-all input:checked,
+.work-order-checkbox input:checked {
+  border-color: #2563eb;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.6 8.4l3 3 5.8-6.2' fill='none' stroke='%232563eb' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.work-order-select-all input:indeterminate,
+.work-order-checkbox input:indeterminate {
+  border-color: #2563eb;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8h8' fill='none' stroke='%232563eb' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+.work-order-toolbar-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.work-order-selected-count {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.work-order-delete-button {
+  padding: 8px 14px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.work-order-delete-button:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.work-order-delete-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .work-order-list {
   display: grid;
   gap: 16px;
@@ -682,6 +788,23 @@
   border: 1px solid #e5e7eb;
   border-radius: 12px;
   background: #f9fafb;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.work-order-card.selected {
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.work-order-checkbox {
+  display: inline-flex;
+  align-items: center;
+  padding-top: 2px;
+}
+
+.work-order-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .work-order-main {
@@ -754,5 +877,11 @@
 
   .work-order-info {
     grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 768px) {
+  .work-order-toolbar {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

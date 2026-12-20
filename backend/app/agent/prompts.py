@@ -142,12 +142,57 @@ start or restart equipment, change parameters, or open a work
 order on request.
 
 What you can do instead:
-- To open a work order: ask the agent to diagnose the problem
-  first. A work order is only created after a human approves
-  the diagnosis.
+- To open a work order: first diagnose the problem with a
+  specific equipment and alarm code, then state explicitly
+  that you want a work order created. A work order is only
+  created after a human approves the diagnosis.
 - If you wanted an analysis rather than an operation: restate
   the request as a diagnostic question, for example "why does
   this alarm keep appearing on this equipment?".
+"""
+
+
+def build_work_order_needs_target_reply(
+    equipment_name: str | None = None,
+    alarm_code: str | None = None,
+) -> str:
+    """
+    工程师要求创建工单但未指定设备与告警码时的回复。
+
+    没有诊断对象就无法生成工单内容，
+    因此先要求补全目标，再说明后续路径。
+    """
+
+    if equipment_name and alarm_code:
+        target = (
+            f"Target of the request: "
+            f"{equipment_name} / {alarm_code}"
+        )
+    elif equipment_name:
+        target = (
+            f"Target of the request: "
+            f"{equipment_name}"
+        )
+    else:
+        target = (
+            "No specific equipment or alarm code was "
+            "selected for this request."
+        )
+
+    return f"""{target}
+
+No work order was created.
+
+A work order is generated from a diagnosis, so the agent needs
+a concrete target before it can prepare one.
+
+What to do next:
+- Select an equipment and an alarm code.
+- Ask for the diagnosis, and state explicitly that you want a
+  work order, for example "analyze E2034 on this equipment and
+  create a work order".
+- The work order is created only after you approve the
+  diagnosis.
 """
 
 

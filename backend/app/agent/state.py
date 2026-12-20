@@ -36,6 +36,7 @@ class AgentGraphState(TypedDict):
     fabops_state: FabOpsGraphState
     assistant_message: dict[str, Any] | None
     human_approved: bool | None
+    work_order_requested: bool
     trace: dict[str, Any]
 
 
